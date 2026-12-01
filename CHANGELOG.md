@@ -341,6 +341,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Reader view's article title is bold: it printed regular, lighter than the
+  article's own section headings, because the system serif has no medium
+  weight.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
