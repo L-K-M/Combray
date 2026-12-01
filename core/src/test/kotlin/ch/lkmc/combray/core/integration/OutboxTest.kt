@@ -208,10 +208,14 @@ class OutboxTest {
         runBlocking {
             val drain = launch { dispatcher.drain() }
             entered.await()
-            // The claim's lease deadline is booked while the handler is still running, so a kill
-            // here still leaves an alarm behind.
-            assertEquals(listOf<Long?>(now + LEASE_MS), scheduled)
-            release.complete(Unit)
+            try {
+                // The claim's lease deadline is booked while the handler is still running, so a
+                // kill here still leaves an alarm behind.
+                assertEquals(listOf<Long?>(now + LEASE_MS), scheduled)
+            } finally {
+                // A failed assertion must not leave the handler suspended and hang the test.
+                release.complete(Unit)
+            }
             drain.join()
         }
     }
