@@ -84,6 +84,7 @@ object AddressPolicy {
     private const val BITS_PER_BYTE = 8
     private const val IPV4_BYTES = 4
     private const val IPV6_BYTES = 16
+    private const val MAX_PORT = 65_535
     /** ::ffff:0:0/96, the prefix of IPv4-mapped IPv6 addresses (RFC 4291). */
     private val IPV4_MAPPED_PREFIX = List(10) { 0 } + listOf(0xFF, 0xFF)
 
@@ -113,6 +114,9 @@ object AddressPolicy {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), null)
         }
         if (text.any { it.isWhitespace() }) return AddressInterpretation(search, null)
+        if (hasInvalidSchemelessPort(text)) {
+            return AddressInterpretation(AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), null)
+        }
         if (scheme != null && !looksLikeHostAndPort(text)) {
             return AddressInterpretation(withScheme(text, scheme) ?: return AddressInterpretation(search, null), null)
         }
@@ -197,8 +201,22 @@ object AddressPolicy {
     private fun checkAuthority(authority: String, address: String): AddressDecision {
         if ('@' in authority) return AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS)
         if (authority.isEmpty()) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        val (_, port) = splitPort(authority) ?: return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        if (!port.isNullOrEmpty() && !validPort(port)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         return AddressDecision.Navigate(address)
     }
+
+    /** A numeric but unusable port is a malformed address, not a query for Kagi. */
+    private fun hasInvalidSchemelessPort(text: String): Boolean {
+        val authority = text.takeWhile { it !in URL_DELIMITERS }
+        val (_, port) = splitPort(authority) ?: return false
+        if (port.isNullOrEmpty() || !port.all { it in '0'..'9' }) return false
+        val host = authority.substringBeforeLast(':')
+        return !validPort(port) && schemelessHost("$host/") != null
+    }
+
+    private fun validPort(port: String): Boolean =
+        PORT.matches(port) && port.toIntOrNull()?.let { it in 1..MAX_PORT } == true
 
     private fun authorityOf(address: String): String? {
         val afterScheme = address.substringAfter("://", missingDelimiterValue = "")
@@ -273,7 +291,7 @@ object AddressPolicy {
         val hasPath = authority.length < text.length
 
         val (host, port) = splitPort(authority) ?: return null
-        if (port != null && !PORT.matches(port)) return null
+        if (port != null && !validPort(port)) return null
         val shape = when {
             host.startsWith("[") && host.endsWith("]") -> addressShape(ipv6Bytes(host.removeSurrounding("[", "]")))
             // Servo reads a zero-padded octet as octal (WHATWG URL): "010.0.0.5" is 8.0.0.5, so such
