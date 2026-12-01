@@ -341,6 +341,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Home's dock shows Recent in the same style and colour as Nogon, Karakeep
+  and Menu beside it. The Continue label no longer has a rule under it that
+  Quick links lacks, and Edit and Add link line up with the labels.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,

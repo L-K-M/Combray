@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -356,7 +357,8 @@ private fun DockAction(label: String, onClick: () -> Unit) {
 
 /**
  * Recent as a labeled dock action: the icon button's open-tab count (badge when enabled,
- * TalkBack either way) and long-press shortcut preserved.
+ * TalkBack either way) and long-press shortcut preserved. Not a TextButton (it has no
+ * long-press), so its label takes a text button's style and colour itself, like its neighbours.
  */
 @Composable
 private fun RecentDockAction(openTabs: Int, tabCounter: TabCounter, onClick: () -> Unit, onLongClick: () -> Unit) {
@@ -386,7 +388,11 @@ private fun RecentDockAction(openTabs: Int, tabCounter: TabCounter, onClick: () 
                 }
             },
         ) {
-            Text(stringResource(R.string.action_recent))
+            Text(
+                stringResource(R.string.action_recent),
+                style = MaterialTheme.typography.labelLarge,
+                color = ButtonDefaults.textButtonColors().contentColor,
+            )
         }
     }
 }
