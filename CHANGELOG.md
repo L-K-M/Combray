@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Reader view has a Contents button when the article has headings. It lists the
+  sections and jumps to one, with heading semantics for TalkBack and bounded
+  indentation on narrow screens.
 - Menu › Download video saves a video as an MP4 in Downloads without
   leaving the page. The media list also has a download button beside each
   video. Finite HLS streams include their separate audio; keep Combray

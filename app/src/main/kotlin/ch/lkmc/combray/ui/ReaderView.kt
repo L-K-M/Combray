@@ -1,5 +1,6 @@
 package ch.lkmc.combray.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +23,14 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +75,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -91,6 +96,11 @@ private val QUOTE_BAR_WIDTH = 3.dp
 /** A numbered item's number and the gap after it, like a browser's 40px list indent at 16px. */
 private const val ORDINAL_GUTTER_EMS = 2.5f
 private val ORDINAL_GAP = 8.dp
+/** The LazyColumn items before the article's blocks: the show-page bar, then the header. */
+private const val READER_BLOCK_OFFSET = 2
+/** How far each outline level indents, and the cap that keeps deep headings reachable. */
+private const val OUTLINE_INDENT_STEP = 12
+private const val OUTLINE_INDENT_MAX = 36
 /** OpenType tabular figures: every digit has one width, so the numbers of a list line up. */
 private const val TABULAR_FIGURES = "tnum"
 
@@ -119,6 +129,22 @@ internal object ReaderType {
         else -> minorHeading
     }
 }
+
+/** One entry of Reader view's contents sheet: where the heading is and how it reads. */
+internal data class ReaderOutlineEntry(val itemIndex: Int, val level: Int, val text: String)
+
+/**
+ * The article's headings with their position in Reader view's list, in reading order. Only
+ * headings with visible text qualify, and the index counts the two fixed items above the blocks,
+ * so tapping an entry scrolls to the heading itself rather than to the block before it.
+ */
+internal fun readerOutline(article: Article): List<ReaderOutlineEntry> =
+    article.blocks.mapIndexedNotNull { index, block ->
+        if (block.kind != BlockKind.HEADING) return@mapIndexedNotNull null
+        val text = block.spans.joinToString(separator = "") { it.text }.trim()
+        if (text.isEmpty()) return@mapIndexedNotNull null
+        ReaderOutlineEntry(READER_BLOCK_OFFSET + index, block.level, text)
+    }
 
 /**
  * Reader view over the page area: the article as plain text with links, in the app's own type.
@@ -158,6 +184,7 @@ fun ReaderView(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun ArticleText(
     article: Article,
     onOpenLink: (String) -> Unit,
@@ -167,6 +194,9 @@ private fun ArticleText(
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val outline = remember(article) { readerOutline(article) }
+    var showContents by remember(article) { mutableStateOf(false) }
+    val openContents: (() -> Unit)? = outline.takeIf { it.isNotEmpty() }?.let { { showContents = true } }
     var edge by remember(article) { mutableStateOf<ScrollEdge?>(null) }
     var scrollActivity by remember(article) { mutableIntStateOf(0) }
     val latestOnScroll by rememberUpdatedState(onScroll)
@@ -206,7 +236,7 @@ private fun ArticleText(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ShowPageBar(onClose) }
+                item { ShowPageBar(onClose, openContents) }
                 item { ArticleHeader(article) }
                 items(article.blocks) { block -> Block(block, openLink) }
                 if (article.truncated) {
@@ -226,19 +256,71 @@ private fun ArticleText(
                 modifier = Modifier.align(AbsoluteAlignment.BottomLeft).padding(scrollButtonPadding),
             )
         }
+        if (showContents && outline.isNotEmpty()) {
+            ReaderContentsSheet(
+                entries = outline,
+                onJump = { entry ->
+                    showContents = false
+                    scope.launch { list.scrollToItem(entry.itemIndex) }
+                },
+                onDismiss = { showContents = false },
+            )
+        }
     }
 }
 
 /** A visible way back to the page at the top of the article, besides Back and More › Leave reader view. */
 @Composable
-private fun ShowPageBar(onClose: () -> Unit) {
+private fun ShowPageBar(onClose: () -> Unit, onContents: (() -> Unit)?) {
     // Not part of the article, so a selection to copy leaves it out.
     DisableSelection {
-        Box(Modifier.articleWidth().padding(top = 8.dp)) {
+        Row(Modifier.articleWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_show_page))
+            }
+            if (onContents != null) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onContents, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_contents))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The article's sections, one tap from its first screen. Rows carry heading semantics and a
+ * bounded visual indent, so a nested outline stays readable on a narrow phone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderContentsSheet(
+    entries: List<ReaderOutlineEntry>,
+    onJump: (ReaderOutlineEntry) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.reader_contents_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
+            )
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                items(entries, key = { it.itemIndex }) { entry ->
+                    ListItem(
+                        headlineContent = {
+                            Text(entry.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(start = (OUTLINE_INDENT_STEP * (entry.level - 1)).coerceAtMost(OUTLINE_INDENT_MAX).dp)
+                            .clickable { onJump(entry) }
+                            .semantics { heading() },
+                        colors = sheetListItemColors(),
+                    )
+                }
             }
         }
     }
