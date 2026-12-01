@@ -103,6 +103,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What Recent shows. Only [HISTER] and [KARAKEEP] contact a server. */
 enum class RecentScope(@StringRes val label: Int) {
@@ -161,7 +162,13 @@ fun RecentSheet(
     // ones arrive, and those must not report "no matches" for an older page.
     val answer by remember(browser, depth) { browser.recent(depth).map { depth to it } }.collectAsStateWithLifecycle(null, context = Dispatchers.Main.immediate)
     val items = answer?.second
-    val rows = remember(items, query) { items?.let { LocalRows(query, it.matching(query)) } }
+    // Filtering up to 5,000 retained rows is not work for the UI thread: rank on Default and
+    // keep the previous answer until the new one is ready, so typing never blanks the list.
+    val rows by produceState<LocalRows?>(null, items, query) {
+        value = items?.let { list ->
+            LocalRows(query, withContext(Dispatchers.Default) { list.matching(query) })
+        }
+    }
     val complete = answer?.first == depth
     var forgetting by rememberSaveable(restartKey) { mutableStateOf<String?>(null) }
     val shown = remember(rows, scope) {

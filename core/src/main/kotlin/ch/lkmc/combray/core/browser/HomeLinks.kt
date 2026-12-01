@@ -89,9 +89,15 @@ class HomeLinks(
         combine(dao.observePins(), dao.observeHiddenSites(), frequent) { pins, hidden, sites ->
             val hiddenSites = hidden.map { it.site }
             val suppressed = pins.mapTo(HashSet()) { it.site } + hiddenSites
-            val links = pins.map { it.toLink() } +
-                sites.filter { it.site !in suppressed }
-                    .map { HomeLink(id = it.site, site = it.site, url = it.url, title = null, pinId = null) }
+            // Take only the tiles the row still has room for; mapping a large ranking first
+            // allocates every candidate on each emission.
+            val automaticSlots = (HOME_LINK_LIMIT - pins.size).coerceAtLeast(0)
+            val automatic = sites.asSequence()
+                .filter { it.site !in suppressed }
+                .take(automaticSlots)
+                .map { HomeLink(id = it.site, site = it.site, url = it.url, title = null, pinId = null) }
+                .toList()
+            val links = pins.map { it.toLink() } + automatic
             HomeLinksState(
                 pins = pins.map { HomePin(it.id, it.url, it.title, it.position) },
                 hiddenSites = hiddenSites,
