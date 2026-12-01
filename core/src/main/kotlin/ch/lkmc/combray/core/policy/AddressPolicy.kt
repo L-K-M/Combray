@@ -115,13 +115,14 @@ object AddressPolicy {
         if (text.split(WHITESPACE).any(::hasCredentials)) {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), null)
         }
+        if (text.any { it.isWhitespace() }) return AddressInterpretation(search, null)
         // A port above the 16-bit range is refused by the URL parser, so say so locally rather
         // than letting the engine reject the address after it was opened. A search would send
-        // the host to Kagi for a typo the user can see and fix.
+        // the host to Kagi for a typo the user can see and fix. This runs after the whitespace
+        // check: a multi-word query that merely mentions host:port is a search, not an address.
         if (hasOutOfRangePort(text)) {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), null)
         }
-        if (text.any { it.isWhitespace() }) return AddressInterpretation(search, null)
         if (scheme != null && !looksLikeHostAndPort(text)) {
             return AddressInterpretation(withScheme(text, scheme) ?: return AddressInterpretation(search, null), null)
         }
@@ -227,7 +228,10 @@ object AddressPolicy {
             authority.substringAfterLast(':', missingDelimiterValue = "")
         }
         if (port.isEmpty() || port.any { !it.isDigit() }) return false
-        return port.toIntOrNull()?.let { it > MAX_PORT } == true
+        // A digit run longer than five (after leading zeros) is over MAX_PORT even when it
+        // overflows Int; toIntOrNull would return null and let it through.
+        val digits = port.trimStart('0')
+        return digits.length > 5 || (digits.isNotEmpty() && digits.toInt() > MAX_PORT)
     }
 
     private fun authorityOf(address: String): String? {

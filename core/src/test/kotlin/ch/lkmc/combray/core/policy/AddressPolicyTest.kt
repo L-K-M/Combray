@@ -269,6 +269,9 @@ class AddressPolicyTest {
             "[::1]:99999",
             "nas:123456",
             "example.org:655356/path",
+            // A digit run that overflows Int is still out of range.
+            "example.org:9999999",
+            "https://example.org:99999999999999999999",
         )) {
             val interpretation = AddressPolicy.interpret(input)
             assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), interpretation.primary)
@@ -277,6 +280,14 @@ class AddressPolicyTest {
         // A port in range is still an address, and a non-numeric suffix is not a port at all.
         navigates("example.org:65535", "https://example.org:65535")
         navigates("https://example.org:65535", "https://example.org:65535")
+    }
+
+    @Test
+    fun multiWordQueriesThatMentionAPortStillSearch() {
+        // A sentence that happens to contain host:port is a search, not a malformed address.
+        for (input in listOf("go to example.org:99999", "dilution 1:1000000", "fix port 70000 please:65536")) {
+            searches(input)
+        }
     }
 
     @Test
