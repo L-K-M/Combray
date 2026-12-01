@@ -258,7 +258,7 @@ class BrowserCoordinator(
                 RecentItem.OpenTab(it.id, it.url, it.title, it.lastFocusedAt, it.id == session?.activeTabId, createdAt = it.createdAt)
             } + visits.filter { it.lastSeenAt >= cutoff }.map { RecentItem.Visit(it.id, it.tabId, it.url, it.title, it.lastSeenAt) }
             items.sortedByDescending { it.time }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     /**
