@@ -142,6 +142,10 @@ private const val MAX_CLOSED_TAB_CHARS = 120
 internal fun monogram(url: String?): String {
     if (url == null) return NEW_TAB_MONOGRAM
 
+    // A page without a host is a document, not a site: a neutral glyph, never a scheme
+    // letter that reads as site identity. A blob: page keeps its maker's initial.
+    if (HostNames.of(url) == null) return NO_LETTER_MONOGRAM
+
     val host = displayHost(url)
     var index = 0
     while (index < host.length) {
