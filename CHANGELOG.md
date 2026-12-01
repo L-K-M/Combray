@@ -206,6 +206,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Release builds are shrunk and optimized with R8, which makes the app's
+  own Kotlin and Compose code faster and cuts its compiled code from about
+  34 MB to 5 MB. The engine bridge ships the rules that keep its JNI names.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 

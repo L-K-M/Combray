@@ -74,8 +74,11 @@ android {
             applicationIdSuffix = ".debug"
         }
         getByName("release") {
-            // R8 needs keep rules for the JNI bridge first (M4).
-            isMinifyEnabled = false
+            // R8 shrinks and optimizes the Kotlin and Compose code, which runs markedly slower
+            // without it. The JNI bridge's keep rules ship with the engine module
+            // (engine/consumer-rules.pro); the libraries bring their own.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("personalRelease")
         }
     }
