@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -132,6 +133,8 @@ fun ReaderView(
     onClose: () -> Unit,
     /** Where the scroll button sits; BrowserScreen moves it above a shown snackbar. */
     scrollButtonPadding: PaddingValues = scrollButtonPadding(),
+    /** Copies the article's address, for the top bar's copy action; null hides the action. */
+    onCopyLink: ((String) -> Unit)? = null,
     /** Reports scroll direction, excluding viewport corrections. */
     onScroll: (ScrollEdge) -> Unit = {},
 ) {
@@ -146,11 +149,13 @@ fun ReaderView(
                 // More › Text size scales the article's type too, on top of the system font size:
                 // one text control (proposed default, 22 October 2026).
                 val density = LocalDensity.current
+                // The article's type zooms; Combray's own chrome keeps the system scale.
+                val chromeDensity = density
                 CompositionLocalProvider(
                     LocalLayoutDirection provides direction,
                     LocalDensity provides Density(density.density, density.fontScale * textSize.zoom),
                 ) {
-                    ArticleText(state.article, onOpenLink, onClose, scrollButtonPadding, onScroll)
+                    ArticleText(state.article, state.url, chromeDensity, onOpenLink, onClose, scrollButtonPadding, onCopyLink, onScroll)
                 }
             }
         }
@@ -160,9 +165,12 @@ fun ReaderView(
 @Composable
 private fun ArticleText(
     article: Article,
+    url: String,
+    chromeDensity: Density,
     onOpenLink: (String) -> Unit,
     onClose: () -> Unit,
     scrollButtonPadding: PaddingValues,
+    onCopyLink: ((String) -> Unit)?,
     onScroll: (ScrollEdge) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -206,7 +214,11 @@ private fun ArticleText(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ShowPageBar(onClose) }
+                item {
+                    CompositionLocalProvider(LocalDensity provides chromeDensity) {
+                        ShowPageBar(url, onClose, onCopyLink)
+                    }
+                }
                 item { ArticleHeader(article) }
                 items(article.blocks) { block -> Block(block, openLink) }
                 if (article.truncated) {
@@ -216,29 +228,39 @@ private fun ArticleText(
             }
         }
         edge?.takeIf { if (it == ScrollEdge.TOP) list.canScrollBackward else list.canScrollForward }?.let { target ->
-            ScrollEdgeButton(
-                edge = target,
-                scrollActivity = scrollActivity,
-                onClick = {
-                    edge = null
-                    scope.launch { list.scrollToItem(if (target == ScrollEdge.TOP) 0 else list.layoutInfo.totalItemsCount - 1) }
-                },
-                modifier = Modifier.align(AbsoluteAlignment.BottomLeft).padding(scrollButtonPadding),
-            )
+            // The scroll control is chrome, not article text: it keeps the system scale too.
+            CompositionLocalProvider(LocalDensity provides chromeDensity) {
+                ScrollEdgeButton(
+                    edge = target,
+                    scrollActivity = scrollActivity,
+                    onClick = {
+                        edge = null
+                        scope.launch { list.scrollToItem(if (target == ScrollEdge.TOP) 0 else list.layoutInfo.totalItemsCount - 1) }
+                    },
+                    modifier = Modifier.align(AbsoluteAlignment.BottomLeft).padding(scrollButtonPadding),
+                )
+            }
         }
     }
 }
 
 /** A visible way back to the page at the top of the article, besides Back and More › Leave reader view. */
 @Composable
-private fun ShowPageBar(onClose: () -> Unit) {
+private fun ShowPageBar(url: String, onClose: () -> Unit, onCopyLink: ((String) -> Unit)?) {
     // Not part of the article, so a selection to copy leaves it out.
     DisableSelection {
         Box(Modifier.articleWidth().padding(top = 8.dp)) {
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.action_show_page))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.action_show_page))
+                }
+                if (onCopyLink != null) {
+                    IconButton(onClick = { onCopyLink(url) }) {
+                        Icon(ContentCopyIcon, contentDescription = stringResource(R.string.link_copy))
+                    }
+                }
             }
         }
     }

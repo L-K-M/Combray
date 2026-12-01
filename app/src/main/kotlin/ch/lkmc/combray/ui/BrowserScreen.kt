@@ -736,6 +736,14 @@ fun BrowserScreen(
                         textSize = textSize,
                         scrollButtonPadding = scrollButtonPadding,
                         onScroll = { barDirection = it },
+                        onCopyLink = { url ->
+                            // The article's address is page content; copy it like the bar's.
+                            copyAddressToClipboard(context, resources.getString(R.string.page_info_address), url)
+                            // Android 13+ confirms the copy itself; below it we must.
+                            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+                                notify(resources.getString(R.string.address_copied))
+                            }
+                        },
                         // A link the address policy accepts leaves reader view and opens in the tab;
                         // a refused one (e.g. href="https://") keeps the article open.
                         onOpenLink = { url ->

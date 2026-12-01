@@ -58,6 +58,12 @@ internal val DownloadIcon: ImageVector = materialIcon(
     "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
 )
 
+/** Material's "content_copy": copy the article's address from Reader view. */
+internal val ContentCopyIcon: ImageVector = materialIcon(
+    "ContentCopy",
+    "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+)
+
 /** A 24dp icon of one filled path; [Icon][androidx.compose.material3.Icon] tints it. */
 private fun materialIcon(name: String, pathData: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(addPathNodes(pathData), fill = SolidColor(Color.Black))
