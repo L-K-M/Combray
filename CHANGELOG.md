@@ -208,6 +208,9 @@ All notable changes to this project are documented here. The format follows
 
 - The Undo snackbar after closing a tab names the page when it has a usable
   title, bounded to one line; untitled tabs keep the short message.
+- The dark scheme's lowest container sits above the charcoal surface instead
+  of below it, and the launch window shows the emblem on the launcher
+  artwork's pine tile, so the splash reads as the icon in light and dark.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 
