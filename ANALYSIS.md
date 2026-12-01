@@ -64,6 +64,26 @@ with a copy-link action (#407). #381, #388, #391 and #407 overlap #384, #394,
 LongCat helper audits stalled without findings; no helper output is used as
 evidence below.
 
+A further concurrent review at the same base (the `opus-3aa6` pass) read the
+Compose UI in full and ran the CI-built arm64 engine of that commit with
+locally built APKs on an arm64 API 36 emulator, against the fixture server and
+synthetic pages only, comparing dark, light, landscape and 200 %-type
+screenshots. It added the entries marked "1 December 2026, opus review" below
+and folded three findings into existing entries (high-frequency state reads,
+open-tab previews, the Reader drop cap). It found one important bug, a tab
+that stays "loading" forever after Reader view or a script-made document
+(engine cause in docs/ENGINE_SPIKE.md section 68), and fixed it and seven
+smaller findings in PRs #375, #380, #390, #395, #399, #400, #402 and #406,
+listed under "Implemented in open PRs". All eight passed CI (#380 after
+re-running a job that failed to download Robolectric's runtime) and their
+first GLM review: six with no findings, and one minor suggestion each on #390
+and #399, declined (the relative-time inputs are clock milliseconds and cannot
+overflow; the app needs no ProGuard rules of its own beyond the engine's
+consumer rules). Each conflicts with main only in CHANGELOG.md, where every PR
+adds a bullet at the same place. LongCat (coordinator hot paths) and StepFun
+(Compose screens) helper reviews were used only where the code confirmed them;
+a DeepSeek and a second StepFun pass stalled without output.
+
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
@@ -268,6 +288,43 @@ none is merged yet, so none is a claim about main.
 - #409 `codex/fix-recents-relaunch`: `MainActivity.onNewIntent` filters
   `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, so a Recents relaunch does not re-open
   the task's original link, share or shortcut. Tests: `HistoryRelaunchTest`.
+- #375 `opus-3aa6/head-parsed-loading`: `BrowserCoordinator` no longer starts
+  a load on `HEAD_PARSED`, which Servo reports for the live page whenever a
+  script binds a `<body>` into another document of its window (Reader view's
+  Readability clone, `createHTMLDocument`). Before it, a page looked loading
+  forever after Reader view: endless progress line, Stop instead of the
+  Reader toggle, pull-to-reload refused, the Nogon mark hidden. Tests:
+  `LoadStatusTest`, and `ReaderTest.leavingReaderViewLeavesThePageLoaded`
+  red/green on real Servo (arm64 API 36 locally; it also passed with the full
+  x86_64 suite in the PR's Engine workflow); ENGINE_SPIKE section 68.
+- #380 `opus-3aa6/home-polish`: Home's dock shows Recent in the text buttons'
+  label style and pine like Nogon, Karakeep and Menu (it was body text in the
+  surface colour); Continue loses the rule Quick links lacks; Edit and Add link
+  line up with the labels. Tests: `HomeDockTest`. May overlap #392 in Home's
+  Quick links section.
+- #390 `opus-3aa6/just-now-times`: "Just now" instead of "0 min. ago" in Recent
+  and on Home's Continue card; a Recent row's second line is marker, host and
+  time, so a long host gives way from its start instead of cutting the time
+  that tells duplicate tabs apart (seen cut at 200 % font on main). Tests:
+  `RelativeTimeTest`, `RecentRowDetailsTest` (native Robolectric graphics).
+- #395 `opus-3aa6/page-info-scroll`: Page info's text scrolls, so a long
+  address and the connection below it stay readable at large fonts. Tests:
+  `PageInfoDialogTest`.
+- #399 `opus-3aa6/release-r8`: release builds run R8 (dex 34.3 MB to 5.1 MB);
+  `engine/consumer-rules.pro` keeps the JNI bridge's names. A signed release
+  build passed a fixture smoke run on the emulator (engine events, pages,
+  Reader, Recent, the Media3 player, notices, a Karakeep save).
+- #400 `opus-3aa6/shape-scale`: a `Shapes` scale in `CombrayTheme` (8 dp
+  fields, menus and snackbars, 10 dp chips; 12, 16 and 28 dp as before);
+  Combray's own cards, tiles and menu take it instead of literals. A taste
+  change for the owner to accept or decline; one step of "Build one
+  reading-first visual system".
+- #402 `opus-3aa6/reader-title`: Reader view's article title is bold; Noto
+  Serif has no medium weight, so it printed regular under bold section
+  headings. Tests: `ReaderTypeTest`.
+- #406 `opus-3aa6/caret-publish`: a caret move (every keystroke in a page
+  field) updates the caret without `publish()`'s two Room reads. Tests:
+  `CaretEventTest`.
 
 ## Still open
 
@@ -1213,6 +1270,8 @@ insets differing again. The design reference proposes distinct panel
 surfaces, softly tinted chips/pressed rows/tiles, 12dp field/chip geometry,
 23dp sheet tops and a restrained title/row/meta scale. These are proposals,
 not a confirmed mandate to override native Material geometry.
+Open PR #400 adds the corner part (a theme shape scale); spacing, surfaces
+and the type scale remain.
 
 Suggested fix: document an intentional compact/reading/form spacing rule and
 compare synthetic light/dark states before selectively aligning related
@@ -1910,6 +1969,13 @@ Suggested fix: read the high-frequency fields in small child composables (or
 is scoped state reads. Validate with a layout-inspector trace on a device.
 Effort: one to two days.
 
+The opus review adds: `onReloadPull` replaces `BrowserState.reloadPull` for
+every progress step of a pull (the native side suppresses only exact repeats),
+so a pull recomposes the screen at touch rate too, and the caret branch also
+ran `publish()`'s Room reads, which open PR #406 removes. A narrow first step:
+give `editorCaret` and `reloadPull` their own `StateFlow`s, read only by the
+effect that feeds `EngineSurfaceView` and by `ReloadPullIndicator`.
+
 ### Scope the video download progress to its dialog
 
 performance problems, stuttering, and jank — nice-to-have (1 December 2026, fourth review)
@@ -2417,6 +2483,13 @@ evict it with the view, and never upload it. This needs engine support for a
 thumbnail and an explicit privacy decision; do not fetch favicons or page
 content over the network for chrome.
 
+The opus review notes that the report path already copies the engine surface
+with `PixelCopy` (`FrameCopy.kt`), so the thumbnail of the tab you leave needs
+no engine change: copy once when a tab loses focus, downscale to about 96 dp,
+keep it per live view and drop it with the view. The report path's rules
+apply: only the engine's pixels, never Combray's UI, sheets or the Settings
+token field.
+
 ### Keep a local read-later list
 
 novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
@@ -2573,6 +2646,9 @@ Suggested fix: try one at a time with contrast and large-type checks; a drop
 cap must not touch links or page-controlled fonts. Effort: about half a day
 per treatment.
 
+The opus review would pair it with the article's site · byline line in small
+capitals, the same literary register.
+
 ### Checked and dismissed on 1 December 2026 (third review)
 
 general issues — nice-to-have (1 December 2026 third review)
@@ -2583,3 +2659,228 @@ general issues — nice-to-have (1 December 2026 third review)
 - `IncomingIntents.oneLine` dropping leading Unicode whitespace is pinned by
   `IncomingIntentsTest`; the open question is recorded in "Decide how shared
   text treats Unicode whitespace".
+
+### Report "head parsed" only for the window's own loading document
+
+bugs — nice-to-have (engine; the app mitigates it in PR #375; 1 December 2026, opus review)
+
+Downstream Servo's `HTMLBodyElement::bind_to_tree`
+(`components/script/dom/html/document_structure/htmlbodyelement.rs`) sends
+`LoadStatus::HeadParsed` for the window's pipeline whenever a `<body>` is bound
+into any document tree of a top-level window: Readability's
+`document.cloneNode(true)` in `native/src/reader.js`, and a page's own
+`document.implementation.createHTMLDocument()` after `load`. Combray took that
+for a new load that never completed (endless progress line, Stop instead of
+Reader, pull-to-reload refused); PR #375 stops the coordinator from starting a
+load on `HEAD_PARSED`. The report itself is still wrong, and other consumers
+of load status (a future progress bar, site checks) would meet it again. The
+same hook calls `window.prevent_layout_until_load_event()`, which only acts
+while the live window still waits for its first parse, so a script-made body
+cannot delay layout after load. Reproduction, cause and evidence:
+docs/ENGINE_SPIKE.md section 68.
+
+Suggested fix: in the downstream checkout, notify only when the owner document
+is the window's document and is still loading; add a regression that binds a
+body into a clone and a `createHTMLDocument` document after `load`, then pin
+it through the Engine workflow. Effort: about a day with the native build.
+
+### Draw a determinate, quiet load line
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, opus review)
+
+`BottomBar.kt` draws Material's indeterminate `LinearProgressIndicator` for
+every load: an animation that runs for the whole load and says nothing about
+progress (before PR #375 it could run for as long as a page stayed open).
+
+Suggested fix: drive a determinate line from the engine's real phases (commit,
+`STARTED`, `HEAD_PARSED`, `COMPLETE`), easing towards the next phase the way
+Safari's bar does, fading out at `COMPLETE` and drawing nothing when idle;
+respect reduced motion. Keep the loading semantics TalkBack has now. Effort:
+about a day.
+
+### Add a baseline profile for the app's own code
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, opus review)
+
+Compose's library profiles are merged into the APK, but `BrowserScreen`,
+`BottomBar`, `RecentSheet` and `ReaderView` are JIT-compiled after every
+install, which shows as jank on the first Recent open and the first scroll.
+
+Suggested fix: a macrobenchmark module that records start, a page, Recent and
+Reader; commit the generated `baseline-prof.txt` and measure `am start -W` and
+frame timing before and after on the owner's phone. Effort: about a day.
+
+### Use a non-debuggable build on the phone
+
+performance problems, stuttering, and jank — nice-to-have (owner decision; 1 December 2026, opus review)
+
+`scripts/build.sh` builds and installs the debug variant by default, and CI
+publishes debug APKs. A debuggable app runs without ART's optimisations and
+without profiles, which makes Compose noticeably slower; perceived jank on the
+owner's phone may be the build type rather than the code.
+
+Suggested fix: once release minification (open PR #399) and a personal
+signing key exist, run the release variant on the phone, or add a
+non-debuggable variant signed with the debug key for testing, and measure
+there. Effort: an hour plus the signing setup.
+
+### Tint the status bar with the page
+
+aesthetics and theming — nice-to-have (novel; 1 December 2026, opus review)
+
+The status bar shows the chrome's paper colour (`#FFFBF4` in Light) above
+pages that are usually white, a visible seam on most sites; dark pages show
+the same seam in charcoal.
+
+Suggested fix: use the page's `theme-color` if the engine can expose it, or
+sample the top row of the painted page with `PixelCopy` (the report path
+already copies frames) after each `COMPLETE` and when a scroll stops; choose
+light or dark status-bar icons from the sample's luminance. Never sample
+Combray's own UI. Effort: about a day.
+
+### Give Settings an overview
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026, opus review)
+
+`SettingsSheet.kt` shows the Karakeep, Nogon and Site reports forms first
+(each with two addresses, a secret, Save/Check/Remove and a queue), so
+History, Display and About sit about four screens down, although Display is
+what changes most often. Explanations use `bodyLarge` in `onSurface` while
+switch descriptions use `bodySmall` in `onSurfaceVariant`, and About prints
+raw source URLs that wrap mid-hash.
+
+Suggested fix: a first level of summary rows ("Karakeep · Connected",
+"Nogon · Capturing, 3 waiting", "Appearance · Follow system", "About") that
+open focused pages; one text style for explanations; About as rows with copy
+actions. Keep every existing test's behaviour reachable. Effort: two to three
+days.
+
+### Use one search field style
+
+aesthetics and theming — nice-to-have (1 December 2026, opus review)
+
+The address editor is a 24 dp pill (`BasicTextField`); Recent's filter, Find,
+the Nogon and Karakeep search fields and Settings use `OutlinedTextField`, and
+Find even has a floating label inside a two-row bar of about 112 dp.
+
+Suggested fix: one search-pill component (the address field's shape, colour
+and height) for Recent's filter, Find and the remote panels; Find in one row
+(pill with "3/12" as trailing text, then ↑ ↓ ✕) that falls back to two rows
+only below the stacked bar's width. Keep device tests' labels or move them to
+content descriptions deliberately. Complements "Build one reading-first visual
+system" above. Effort: about a day.
+
+### Lighten the scroll-edge button
+
+aesthetics and theming — nice-to-have (owner taste; 1 December 2026, opus review)
+
+`ScrollEdgeButton.kt` draws a 56 dp `FloatingActionButton` (primaryContainer
+with a shadow) in the bottom-left corner; in Reader view it covers a line and
+a half of text while you scroll.
+
+Suggested fix: a 40 dp tonal circle at reduced opacity, keeping the 48 dp
+target and the owner's placement, direction and fade rules. In Reader view,
+"Turn the reader scroll button into a progress ring" above is an alternative.
+Effort: a few hours.
+
+### Put the most-used menu actions nearest the thumb
+
+usability: fast, convenient, clear — nice-to-have (owner decision; 1 December 2026, opus review)
+
+`ToolbarMenu.kt` grows upward from the button with 56 dp rows in the order
+Forward, Reload, Share, Page info, Find, …, Text size, Settings, so the
+drag-to-select gesture reaches Settings first and Reload last. The owner fixed
+the menu's contents on 31 October 2026, not explicitly their order.
+
+Suggested fix: ask the owner; then a compact icon row (Forward, Reload, Share,
+Find) directly above the button and 48 dp rows above it. Effort: half a day.
+
+### Make Recent's header lighter than its list
+
+visual issues and layout problems — nice-to-have (1 December 2026, opus review)
+
+`RecentSheet.kt`'s title, subtitle, four chips and outlined filter take about
+210 dp before the first row; with a few tabs the sheet is mostly header. At
+200 % font on a 411 dp phone the subtitle takes three lines, the chips two
+rows and the filter's hint two lines: the header fills half the screen and one
+row shows.
+
+Suggested fix: drop the subtitle, put the filter (as the search pill above)
+on the chips' row when the width allows, and let the sheet open at the list's
+height. Effort: half a day.
+
+### Preview the tab a bar swipe will open
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026, opus review)
+
+Swiping the bar fills a line and moves the controls by 24 dp but does not say
+which tab comes next.
+
+Suggested fix: once the swipe passes its threshold, show the neighbour tab's
+host and title in the address chip until release or cancellation. Effort:
+half a day.
+
+### Long-press Back for the tab's history
+
+missing features — nice-to-have (1 December 2026, opus review)
+
+`DelegateEvent::History` in `native/src/delegate.rs` already carries the
+session's entries. A long-press on Back listing this tab's recent entries, as
+desktop browsers do, would make deep back navigation one gesture. (The
+"Make Forward a gesture" entry above proposes long-press Back for Forward;
+choose one meaning.)
+
+Suggested fix: carry the entries to the coordinator with the document guards
+the other history events use, and offer them in a small sheet. Effort: about
+two days with native work.
+
+### Set sheet titles in the serif
+
+aesthetics and theming — nice-to-have (owner taste; 1 December 2026, opus review)
+
+Home's "Where next?" uses Noto Serif; Recent, Settings and Page info titles
+use Roboto `titleLarge`. The same serif for sheet titles would tie the chrome
+to the reading surface. The design reference asks for system typography in
+chrome, so this needs the owner; "Build one reading-first visual system" above
+covers the wider type hierarchy.
+
+### Tell duplicate open tabs apart in address suggestions
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026, opus review)
+
+`AddressEditor.kt`'s suggestion rows show the title, "Switch to tab" and the
+host. Two open tabs on one page therefore look identical, unlike Recent rows,
+which show each tab's last use for that reason.
+
+Suggested fix: add the relative last-use time to open-tab suggestion rows.
+Effort: an hour.
+
+### Show Nogon's total, not the page's count
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026, opus review)
+
+`HisterSearchPanel.kt` says "20 results" from `hits.size`, the rows loaded so
+far, although `HisterSearch.Results.total` carries the server's total.
+
+Suggested fix: show the total when the server sends it ("20 of 312"), else the
+loaded count. Effort: under an hour.
+
+### Checked and dismissed on 1 December 2026 (opus review)
+
+general issues — nice-to-have (1 December 2026, opus review)
+
+- `DOMParser.parseFromString` after `load` did not trigger the stuck-loading
+  state on pin `a918f24`; `createHTMLDocument` and `cloneNode(true)` did.
+- Settings queue rows showing only the host is the documented privacy choice
+  (no payload decoding in the UI), not a defect.
+- The long-press link menu closing on an outside tap is fine: it is Combray's
+  own menu, not a page question, which is what `PageControlDialog`'s
+  no-outside-dismissal rule protects.
+- A LongCat review's `onTitle`/`onHistory` rewrites of unchanged tab rows,
+  `find()` publishing, `playable()` recomputed per publish and one transaction
+  per closed unused tab are real but too small to track; its index and
+  suggestion-ranking items are already in "Profile Recent ranking and database
+  query plans".
+- Test note: Robolectric's default (legacy) graphics mode measures text with
+  stand-in metrics, so an overflow or ellipsis test passes or fails for the
+  wrong reason; `RecentRowDetailsTest` uses `@GraphicsMode(NATIVE)`.
