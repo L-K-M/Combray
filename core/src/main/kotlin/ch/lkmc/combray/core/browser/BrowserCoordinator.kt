@@ -1714,13 +1714,13 @@ class BrowserCoordinator(
         Log.w(LOG_TAG, "engine refused a request: ${event.message}")
         val view = liveByNative[tab] ?: return
         if (view.generation != null) {
-            if (event.request != null) {
-                // A refusal of an earlier address must not end the wait for a newer one. The
-                // refused address never commits, so it no longer marks a typed navigation.
-                if (event.request == view.awaitedRequest) {
-                    stopAwaitingCommit(view)
-                    view.awaitedUrl = null
-                }
+            // Only a refusal of the request the view is still waiting for is current. A late
+            // refusal of a superseded address must not end the wait for the newer one, and it
+            // must not claim the page the user is now reading failed to open.
+            if (event.request != null && event.request == view.awaitedRequest) {
+                // The refused address never commits, so it no longer marks a typed navigation.
+                stopAwaitingCommit(view)
+                view.awaitedUrl = null
                 state.update { it.copy(notice = Notice.AddressNotOpened) }
             }
             return
