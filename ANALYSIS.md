@@ -42,9 +42,20 @@ evidence.
 
 A further independent pass at the same base added the entries marked
 "1 December 2026 (independent pass)" below. Its two PRs are listed under
-"Implemented in open PRs": a Reader contents outline (#372). The Undo close
-snackbar that names the page (#377) merged. A third PR (#374) made the same
+"Implemented in open PRs": a Reader contents outline (#372) and an Undo close
+snackbar that names the page (#377). A third PR (#374) made the same
 `HomeLinks.state` change as #408 and was closed as a duplicate.
+
+A further concurrent review at the same base read the Compose UI, core, engine
+and native sources and added the entries marked "1 December 2026 (fourth
+review)" below. Its PRs are listed under "Implemented in open PRs": an outbox
+claim wakeup and handler-cancellation mapping (#378), an upload name query
+guard (#381), the dark container and splash tile (#388), a report address
+trailing slash (#391), secret-store write robustness (#398) and Reader chrome
+with a copy-link action (#407). #381, #388, #391 and #407 overlap #384, #394,
+#383 and #386, so whichever lands first supersedes the other. Its three
+LongCat helper audits stalled without findings; no helper output is used as
+evidence below.
 
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
@@ -238,6 +249,25 @@ none is merged yet, so none is a claim about main.
   sheet when the article has headings; rows carry heading semantics, cap visual
   indentation and jump to the heading's list position. Tests:
   `ReaderContentsTest`.
+- #377 `codex/undo-close-title`: the Undo close snackbar names a usable closed-tab
+  title, bounded to one line with bidi controls dropped. Tests: `FormattingTest`.
+- #378 `codex/outbox-claim-wakeup`: the outbox books the claim's lease
+  deadline at claim time, and a handler that cancels itself fails its job
+  instead of being retried to the attempt limit. Tests: `OutboxTest`.
+- #381 `codex/upload-name-guard`: a provider that throws from the name query
+  but serves the stream still stages under the fallback name. Tests:
+  `UploadStagingCleanupTest`. Overlaps #384.
+- #388 `codex/theme-depth-and-splash`: the dark lowest container sits above
+  the charcoal surface, and the splash uses the icon's pine tile. Tests:
+  `ThemeContrastTest`. The splash half overlaps #394.
+- #391 `codex/report-address-slash`: `ReportAddress.siteAndPath` drops a bare
+  host's trailing slash. Tests: `ReportAddressTest`. Overlaps #383.
+- #398 `codex/secret-store-robustness`: credential writes use a unique
+  temporary name, clean up on failure and clear stale temporaries at startup.
+  Tests: `ConcurrentSecretStoreTest`.
+- #407 `codex/reader-chrome-and-copy`: the Reader bar keeps the window density
+  and offers Copy link. Tests: `ReaderChromeTest`. Overlaps #386.
+
 ## Still open
 
 ### Fix the stale-frame defect after hidden-view churn
@@ -1222,7 +1252,7 @@ usability: fast, convenient, clear — nice-to-have
 Forgetting a site asks for confirmation and states its local-versus-remote
 scope, visit removal is a deliberate tap, and the close Undo restores
 whether the closed tab was focused; the snackbar now names a usable closed-tab
-title (#377, merged). One gap remains: removing a Hister exclusion is immediate, with no
+title (#377). One gap remains: removing a Hister exclusion is immediate, with no
 confirmation or explanation that it can enable future capture. A short-lived
 Forget undo would also have to restore affected capture state atomically, not
 just paint the row back.
@@ -1728,34 +1758,6 @@ shortcut to the tab list, distinct from the Recent button's long-press
 Suggested fix: add a `combinedClickable` long-press on the counter that opens
 Recent on `RecentScope.OPEN`. Effort: about an hour.
 
-### Book an outbox wakeup when a job is claimed
-
-bugs — nice-to-have
-
-`OutboxDispatcher.drain` books the next wakeup only in its `finally`. A
-process kill between `claim()` and that `finally` leaves the job `RUNNING`
-under a lease with no alarm booked, so delivery recovers only when WorkManager
-re-runs the interrupted `OutboxWorker` (it never returned a `Result`) or the
-user opens the app. That is likely but not guaranteed on every device.
-
-Suggested fix: book a wakeup right after a successful claim, at the claim's
-`leaseUntil`, so a kill always leaves an alarm behind. Test a kill between
-claim and finish. Effort: under a day.
-
-### Map a handler's own cancellation to a failed attempt
-
-bugs — nice-to-have
-
-`OutboxDispatcher.step` maps a `CancellationException` thrown by a handler's
-own internals (not the drain's cancellation, which is rethrown) to `null`, and
-`drain` then records `DispatchResult.Retry("dispatch_failed")`: a handler bug
-that cancels itself is retried to the attempt limit instead of failing
-honestly. `dispatch` rethrows such exceptions into exactly this path.
-
-Suggested fix: distinguish a handler-originated cancellation and map it to
-`Rejected`/`Failed`, reserving `Retry` for explicit transport outcomes.
-Effort: a few hours.
-
 ### Complete the engine's per-view cleanup paths
 
 bugs — nice-to-have
@@ -1777,21 +1779,17 @@ branch, gate `ImeHidden` on `Keyboard::Open`, and arm the media hold in
 Effort: under an hour each once the android-only build and a device run are
 available.
 
-### Harden KeystoreSecretStore writes and reads
+### Distinguish a lost Keystore key from a transient read failure
 
 bugs — nice-to-have
 
-`SecretStore.kt:107-114` writes through a fixed `<name>.tmp` path: a kill
-between write and rename leaves an orphan that is never cleaned, and any
-future concurrent write to one `SecretName` can interleave bytes into a
-corrupt ciphertext (key creation itself is serialized under a process-wide
-lock). `:94-96` treats every `ProviderException` on read as a lost Keystore
+`SecretStore.kt` treats every `ProviderException` on read as a lost Keystore
 key, so a transient failure (boot, load) makes the UI demand a credential
-that is intact.
+that is intact. The write-side temporary-file hazards are fixed in open PR
+#398.
 
-Suggested fix: unique temp name per write plus rename, drop stale `*.tmp`
-files at startup, and distinguish key-loss from transient failure,
-reporting the latter as temporarily unavailable. Effort: a few hours.
+Suggested fix: distinguish key-loss from transient failure, reporting the
+latter as temporarily unavailable. Effort: a few hours.
 
 ### Keep one media player at a time
 
@@ -1891,6 +1889,35 @@ drag offset itself is correctly kept in a `graphicsLayer`).
 
 Suggested fix: derive a boolean or draw the line from a `State` read in the
 draw phase. Effort: an hour or two.
+
+### Scope the browser screen's high-frequency state reads
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, fourth review)
+
+`BrowserScreen` collects the whole `BrowserState` at the top and reads
+`notice`, `keyboard` and `editorCaret` in its own body. Every caret move,
+keyboard request or notice therefore re-executes the whole screen function and
+rebuilds the bottom bar's callbacks (`onBack`, `onSave`, `onPlayMedia`,
+`editor`, `menuButton`), so `BottomBar` cannot skip. Typing in a page field is
+the common case that hits this.
+
+Suggested fix: read the high-frequency fields in small child composables (or
+`rememberUpdatedState`) and keep the bar's callbacks stable; the structural fix
+is scoped state reads. Validate with a layout-inspector trace on a device.
+Effort: one to two days.
+
+### Scope the video download progress to its dialog
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, fourth review)
+
+`VideoDownloads` publishes a new state on every exporter progress callback,
+and `VideoExporter` calls it every 250 ms. `BrowserScreen` collects
+`graph.videoDownloads.current` at the top, so the whole screen recomposes
+four times a second while a download runs. Only `VideoDownloadDialog` reads
+it.
+
+Suggested fix: collect the flow inside the dialog (or a small host
+composable). Effort: under an hour.
 
 ### Show notices while a modal sheet is open
 
@@ -2033,17 +2060,6 @@ are about to send.
 
 Suggested fix: scale the cap with the window size class. Effort: under an
 hour.
-
-### Lift the dark scheme's darkest container
-
-aesthetics and theming — nice-to-have
-
-`Theme.kt`'s dark `surfaceContainerLowest` is `0xFF0A110D`, darker than the
-charcoal surface and close to black. On OLED it can read as a hole rather than
-a raised surface.
-
-Suggested fix: lift it to a tone that stays above the surface. Effort: under
-an hour.
 
 ### Add a "jump back in" card to Home
 
@@ -2383,3 +2399,51 @@ separate bar.
 Suggested fix: derive the ring from the same lazy-list state, keep the
 existing top bar as an option, and verify reduced-motion and contrast. Effort:
 about half a day.
+
+### Show open tabs as preview cards
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Recent's open-tab rows are text and a monogram. A small, local, bounded page
+snapshot per open tab, and an optional grid overview, would make the tab
+switcher far easier to scan and would give Combray a high-value browser look.
+
+Suggested fix: capture a bounded thumbnail per live view, keep it in memory,
+evict it with the view, and never upload it. This needs engine support for a
+thumbnail and an explicit privacy decision; do not fetch favicons or page
+content over the network for chrome.
+
+### Keep a local read-later list
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+A one-tap star could keep a page on this device without sending it to
+Karakeep, separating "read soon" from "keep forever". The durable save queue,
+history and retention model already provide the storage and undo semantics.
+
+Suggested fix: make it an explicit local-only feature with its own retention
+and deletion, and keep it out of the Karakeep outbox. Effort: about a day
+after the product choice.
+
+### Give Reader its own typography controls
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Reader owns its type, but the only control is the global text-size zoom. A
+compact sheet for serif/sans, measure and leading would serve long reading
+sessions better and would feel like a high-value reading app.
+
+Suggested fix: keep it local, off by default, and reuse the existing semantic
+colors and contrast checks. Effort: about a day.
+
+### Search tabs, history and actions from the address chip
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Long-pressing the address chip could search open tabs, history and actions
+together, with the same local-only rules as the existing suggestions. This is
+a macOS-style command palette built from `AddressSuggestions` and
+`RecentItem`.
+
+Suggested fix: prototype one explicit action, keep it local, and do not add
+network autosuggest. Effort: about a day.
