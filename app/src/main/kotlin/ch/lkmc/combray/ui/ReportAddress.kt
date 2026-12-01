@@ -32,10 +32,13 @@ internal object ReportAddress {
         val pathStart = address.indexOf('/', authorityStart).takeIf { it >= 0 } ?: address.length
         val hostAndPort = address.substring(authorityStart, pathStart).substringAfterLast('@')
         val path = address.substring(pathStart).split('/').joinToString("/") { it.substringBefore(';') }
-        // A lone "/" is the bare host's slash, not a path segment: drop it so both spellings of
-        // the site trim to the same address.
-        val kept = if (path == "/") "" else path
-        return address.substring(0, authorityStart) + hostAndPort + kept
+        // A bare "/" names the directory, not a path: for http(s) the service reads it as the
+        // same site as no path at all, so the preview must not show a different string than
+        // restoring the full address. Another scheme's root may be that slash (file:, or an
+        // app-specific scheme), and a real path keeps its own trailing slash.
+        val http = address.startsWith("http://", ignoreCase = true) || address.startsWith("https://", ignoreCase = true)
+        val trimmed = if (path == "/" && http) "" else path
+        return address.substring(0, authorityStart) + hostAndPort + trimmed
     }
 
     /**

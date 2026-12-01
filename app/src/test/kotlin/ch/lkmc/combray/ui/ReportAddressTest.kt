@@ -15,6 +15,16 @@ class ReportAddressTest {
         assertEquals("https://example.org/a", ReportAddress.siteAndPath("https://example.org/a#part?not=query"))
         assertEquals("http://[2001:db8::1]:8080/p", ReportAddress.siteAndPath("http://[2001:db8::1]:8080/p?q"))
         assertEquals("file:///sdcard/page.html", ReportAddress.siteAndPath("file:///sdcard/page.html#top"))
+        // A file: URL's root is its slash; dropping it would name a different, unusable path.
+        assertEquals("file:///", ReportAddress.siteAndPath("file:///"))
+        assertEquals("file://localhost/", ReportAddress.siteAndPath("file://localhost/"))
+        // Only http(s) read a bare slash as the site; another scheme keeps its root.
+        assertEquals("content://example.org/", ReportAddress.siteAndPath("content://example.org/"))
+        // A bare "/" is the directory, not a path: it trims away like no path at all.
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org"))
+        // A real path keeps its trailing slash.
+        assertEquals("https://example.org/a/", ReportAddress.siteAndPath("https://example.org/a/"))
     }
 
     /** Outside the query and fragment, a code can sit in the user information or a path parameter. */
