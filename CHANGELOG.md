@@ -346,6 +346,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The outbox books its next wakeup as soon as it claims a job, so a process
+  kill between the claim and the end of the drain cannot strand a job under a
+  lease with no alarm. A handler that cancels itself now fails its job instead
+  of being retried to the attempt limit.
 - The address editor rejects ports outside 1–65535 before navigation,
   including scheme-less home addresses and bracketed IPv6, instead of
   offering an address that cannot be opened.
