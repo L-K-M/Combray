@@ -206,6 +206,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Typing in a page field no longer makes the browser re-read its tab state
+  from the database on every keystroke; only the caret is updated.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 
