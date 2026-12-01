@@ -48,7 +48,7 @@ data class AddressInterpretation(val primary: AddressDecision, val alternative: 
  * the user submits.
  *
  * ```
- * "https://example.org/a b"   -> Navigate (as typed, the engine parses it)
+ * "https://example.org/a b"   -> Navigate https://example.org/a%20b (whitespace encoded)
  * "example.org/path"          -> Navigate https://example.org/path, or Search
  * "192.168.1.10", "localhost" -> Navigate http://..., or https://...
  * "keep.lan:3000", "nas:5000" -> Navigate https://..., or http://...
@@ -57,6 +57,7 @@ data class AddressInterpretation(val primary: AddressDecision, val alternative: 
  * "!w Zürich & co #1 😀"      -> Search, encoded once
  * "javascript:alert(1)"       -> Rejected
  * "admin:pw@192.168.1.1"      -> Rejected
+ * "example.org:99999"         -> Rejected (a port the URL parser refuses)
  * ```
  */
 object AddressPolicy {
@@ -84,6 +85,8 @@ object AddressPolicy {
     private const val BITS_PER_BYTE = 8
     private const val IPV4_BYTES = 4
     private const val IPV6_BYTES = 16
+    /** The largest port the URL parser accepts; a larger number is not a TCP destination. */
+    private const val MAX_PORT = 65_535
     /** ::ffff:0:0/96, the prefix of IPv4-mapped IPv6 addresses (RFC 4291). */
     private val IPV4_MAPPED_PREFIX = List(10) { 0 } + listOf(0xFF, 0xFF)
 
@@ -102,15 +105,21 @@ object AddressPolicy {
 
         val search = search(text)
         val scheme = SCHEME.find(text)?.groupValues?.get(1)?.lowercase()
-        // A known scheme is an address even with spaces in it (a pasted link): it is never sent
-        // to Kagi as a query, so a credential or token in it does not leave as search text.
+        // A known scheme is an address even with whitespace in it (a pasted link): it is never
+        // sent to Kagi as a query, so a credential or token in it does not leave as search text.
         if (scheme != null && scheme in KNOWN_SCHEMES) {
-            return AddressInterpretation(withScheme(text.replace(" ", "%20"), scheme) ?: search, null)
+            return AddressInterpretation(withScheme(text.replace(WHITESPACE, "%20"), scheme) ?: search, null)
         }
         // "admin:hunter2@192.168.1.1" names no known scheme, but a search would send the password,
         // as it would from any word of "Router: https://admin:hunter2@192.168.1.1".
         if (text.split(WHITESPACE).any(::hasCredentials)) {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), null)
+        }
+        // A port above the 16-bit range is refused by the URL parser, so say so locally rather
+        // than letting the engine reject the address after it was opened. A search would send
+        // the host to Kagi for a typo the user can see and fix.
+        if (hasOutOfRangePort(text)) {
+            return AddressInterpretation(AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), null)
         }
         if (text.any { it.isWhitespace() }) return AddressInterpretation(search, null)
         if (scheme != null && !looksLikeHostAndPort(text)) {
@@ -197,7 +206,28 @@ object AddressPolicy {
     private fun checkAuthority(authority: String, address: String): AddressDecision {
         if ('@' in authority) return AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS)
         if (authority.isEmpty()) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        // A port the URL parser would refuse is a malformed address, not a page to open.
+        if (outOfRangePort(authority)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         return AddressDecision.Navigate(address)
+    }
+
+    /** Whether [text]'s authority ends in a port above [MAX_PORT], before any path or query. */
+    private fun hasOutOfRangePort(text: String): Boolean {
+        val authority = text.trimStart('/', '\\').takeWhile { it != '/' && it != '?' && it != '#' && it != '\\' }
+        return outOfRangePort(authority)
+    }
+
+    /** [authority] ends in a numeric port above [MAX_PORT], in a bracketed or plain authority. */
+    private fun outOfRangePort(authority: String): Boolean {
+        val port = if (authority.startsWith("[")) {
+            val end = authority.indexOf(']')
+            if (end < 0) return false
+            authority.substring(end + 1).removePrefix(":")
+        } else {
+            authority.substringAfterLast(':', missingDelimiterValue = "")
+        }
+        if (port.isEmpty() || port.any { !it.isDigit() }) return false
+        return port.toIntOrNull()?.let { it > MAX_PORT } == true
     }
 
     private fun authorityOf(address: String): String? {

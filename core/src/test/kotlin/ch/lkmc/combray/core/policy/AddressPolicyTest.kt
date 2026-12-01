@@ -252,8 +252,31 @@ class AddressPolicyTest {
     @Test
     fun pastedAddressesWithSpacesStayAddresses() {
         navigates("https://example.org/a b", "https://example.org/a%20b")
+        // A pasted link can carry any whitespace, not only a literal space.
+        navigates("https://example.org/a\tb", "https://example.org/a%20b")
+        navigates("https://example.org/a\nb", "https://example.org/a%20b")
+        navigates("https://example.org/a\u00A0b", "https://example.org/a%20b")
         assertEquals(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), primary("https://user:secret@example.org/a b"))
         assertEquals(AddressDecision.Rejected(RejectReason.UNSUPPORTED_SCHEME), primary("javascript: alert(1)"))
+    }
+
+    @Test
+    fun outOfRangePortsAreMalformedAddresses() {
+        for (input in listOf(
+            "example.org:99999",
+            "https://example.org:99999",
+            "http://example.org:65536/x",
+            "[::1]:99999",
+            "nas:123456",
+            "example.org:655356/path",
+        )) {
+            val interpretation = AddressPolicy.interpret(input)
+            assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), interpretation.primary)
+            assertNull(input, interpretation.alternative)
+        }
+        // A port in range is still an address, and a non-numeric suffix is not a port at all.
+        navigates("example.org:65535", "https://example.org:65535")
+        navigates("https://example.org:65535", "https://example.org:65535")
     }
 
     @Test
