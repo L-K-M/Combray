@@ -42,8 +42,8 @@ evidence.
 
 A further independent pass at the same base added the entries marked
 "1 December 2026 (independent pass)" below. Its two PRs are listed under
-"Implemented in open PRs": a Reader contents outline (#372) and an Undo close
-snackbar that names the page (#377). A third PR (#374) made the same
+"Implemented in open PRs": a Reader contents outline (#372). The Undo close
+snackbar that names the page (#377) merged. A third PR (#374) made the same
 `HomeLinks.state` change as #408 and was closed as a duplicate.
 
 The
@@ -238,9 +238,6 @@ none is merged yet, so none is a claim about main.
   sheet when the article has headings; rows carry heading semantics, cap visual
   indentation and jump to the heading's list position. Tests:
   `ReaderContentsTest`.
-- #377 `codex/undo-close-title`: the Undo close snackbar names a usable closed-tab
-  title, bounded to one line with bidi controls dropped. Tests: `FormattingTest`.
-
 ## Still open
 
 ### Fix the stale-frame defect after hidden-view churn
@@ -1225,7 +1222,7 @@ usability: fast, convenient, clear — nice-to-have
 Forgetting a site asks for confirmation and states its local-versus-remote
 scope, visit removal is a deliberate tap, and the close Undo restores
 whether the closed tab was focused; the snackbar now names a usable closed-tab
-title (#377). One gap remains: removing a Hister exclusion is immediate, with no
+title (#377, merged). One gap remains: removing a Hister exclusion is immediate, with no
 confirmation or explanation that it can enable future capture. A short-lived
 Forget undo would also have to restore affected capture state atomically, not
 just paint the row back.
