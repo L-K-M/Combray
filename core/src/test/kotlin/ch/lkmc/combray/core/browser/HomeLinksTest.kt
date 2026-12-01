@@ -149,6 +149,17 @@ class HomeLinksTest {
     }
 
     @Test
+    fun partialPinsFilterBeforeTakingAutomaticLinks() {
+        repeat(HOME_LINK_LIMIT - 1) { pin("https://p$it.test/", "P$it") }
+
+        // p0.test is pinned already, so it is suppressed; s0 fills the one free slot.
+        val state = state("p0.test", "s0.test", "s1.test")
+
+        assertEquals(HOME_LINK_LIMIT, state.links.size)
+        assertEquals("s0.test", state.links.last().id)
+    }
+
+    @Test
     fun anAddressIsPinnedAsThePolicyWouldNavigateToIt() {
         assertEquals(HomePinResult.SAVED, save(url = "example.com/page?q=1", title = "  "))
 
