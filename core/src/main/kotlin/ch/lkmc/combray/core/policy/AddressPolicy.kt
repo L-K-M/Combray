@@ -197,7 +197,33 @@ object AddressPolicy {
     private fun checkAuthority(authority: String, address: String): AddressDecision {
         if ('@' in authority) return AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS)
         if (authority.isEmpty()) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        // The WHATWG URL parser refuses a port above 65535 and a non-empty port that is not
+        // decimal digits. Servo would refuse the address later; say so here instead.
+        if (!hasUsablePort(authority)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         return AddressDecision.Navigate(address)
+    }
+
+    /** Whether [authority]'s port, when it writes one, is a usable TCP destination. */
+    private fun hasUsablePort(authority: String): Boolean {
+        if (authority.startsWith("[")) {
+            val end = authority.indexOf(']')
+            if (end < 0) return false
+            val rest = authority.substring(end + 1)
+            return when {
+                rest.isEmpty() -> true
+                rest.startsWith(":") -> portIsUsable(rest.substring(1))
+                else -> false
+            }
+        }
+        val colon = authority.lastIndexOf(':')
+        if (colon < 0) return true
+        return portIsUsable(authority.substring(colon + 1))
+    }
+
+    private fun portIsUsable(port: String): Boolean {
+        if (port.isEmpty() || !port.all { it in '0'..'9' }) return false
+        val value = port.toIntOrNull() ?: return false
+        return value in 1..65535
     }
 
     private fun authorityOf(address: String): String? {

@@ -60,6 +60,20 @@ class AddressPolicyTest {
     }
 
     @Test
+    fun outOfRangeAndMalformedPortsAreRejected() {
+        val malformed = listOf(
+            "example.org:99999", "https://example.org:99999", "http://example.org:0",
+            "http://[::1]:99999/", "https://example.org:",
+        )
+        for (input in malformed) {
+            assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), primary(input))
+        }
+
+        navigates("example.org:8443", "https://example.org:8443")
+        navigates("http://[::1]:8443/", "http://[::1]:8443/")
+    }
+
+    @Test
     fun mappedAndZonedIpv6HomeAddressesGoOverHttp() {
         assertEquals(AddressDecision.Navigate("http://[::ffff:192.168.1.1]"), primary("[::ffff:192.168.1.1]"))
         assertEquals("https://[::ffff:8.8.8.8]", (primary("[::ffff:8.8.8.8]") as AddressDecision.Navigate).url)
