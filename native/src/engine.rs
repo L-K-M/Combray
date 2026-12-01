@@ -39,7 +39,7 @@ use servo::{
 };
 use url::Url;
 
-use crate::activation::{OpeningTap, TapRecognizer};
+use crate::activation::{OpeningTap, TapRecognizer, UserActivation};
 use crate::animations;
 use crate::capture::{self, CaptureKind, ScriptOutcome, Visibility};
 use crate::commands::{
@@ -506,7 +506,7 @@ struct Engine {
     /// Page zoom of every view (`SetPageZoom`); kept here so views created later start at it.
     page_zoom: f32,
     /// The user's last tap or key press: in which tab, on which of its documents, and when.
-    last_activation: Option<(i64, Option<PipelineId>, Instant)>,
+    last_activation: UserActivation,
     taps: TapRecognizer,
     /// Given to every view, so pages match the app's light or dark theme.
     appearance: Appearance,
@@ -560,7 +560,7 @@ impl Engine {
             next_control: 1,
             editor_contexts: Default::default(),
             page_zoom: page_zoom::DEFAULT_ZOOM,
-            last_activation: None,
+            last_activation: UserActivation::default(),
             taps,
             appearance: Appearance::Light,
             light_pages: LightPages::AsAuthored,
@@ -1640,37 +1640,40 @@ impl Engine {
     }
 
     fn note_activation(&mut self) {
-        let activation = self.active.map(|tab| {
-            let document = self.tabs.get(&tab).and_then(|found| found.current_document);
-            (tab, document, Instant::now())
-        });
-        self.last_activation = activation;
+        self.last_activation = UserActivation::default();
+        if let Some(tab) = self.active {
+            let document = self
+                .tabs
+                .get(&tab)
+                .and_then(|found| found.current_document)
+                .map(u64::from);
+            self.last_activation.record(tab, document, Instant::now());
+        }
     }
 
-    /// When the user tapped or pressed a key, if that was moments ago in one of `tabs` and one of
-    /// them is still the visible tab. Using it up means one tap hands at most one link to another
-    /// app.
+    /// When the user tapped or pressed a key, if that was moments ago on the same document in one
+    /// of `tabs` and one of them is still the visible tab. Using it up means one tap hands at most
+    /// one link to another app.
     fn take_activation(&mut self, tabs: &[i64]) -> Option<Instant> {
-        let (activated, _, at) = self.last_activation?;
-        let recent = self.shows_one_of(tabs)
-            && tabs.contains(&activated)
-            && at.elapsed() <= USER_ACTIVATION_WINDOW;
-        if !recent {
-            return None;
-        }
-        self.last_activation = None;
-        Some(at)
+        let current = self
+            .last_activation
+            .tab()
+            .and_then(|tab| self.tabs.get(&tab))
+            .and_then(|found| found.current_document)
+            .map(u64::from);
+        self.last_activation.take(
+            tabs,
+            self.active,
+            current,
+            Instant::now(),
+            USER_ACTIVATION_WINDOW,
+        )
     }
 
     /// Like `take_activation`, for a page opening a window: the tap must also have been on the
     /// document `tab` shows now, as browsers tie activation to the document. Otherwise a tapped
     /// link's destination could open a pop-up as it loads.
     fn take_document_activation(&mut self, tab: i64) -> Option<Instant> {
-        let (_, document, _) = self.last_activation?;
-        let current = self.tabs.get(&tab).and_then(|found| found.current_document);
-        if document.is_none() || document != current {
-            return None;
-        }
         self.take_activation(&[tab])
     }
 

@@ -4752,3 +4752,24 @@ regression. Details are in the two engine PRs.
 The Combray Engine workflow builds arm64 and x86_64 and runs the app
 fixture suite on an x86_64 emulator. Those fixtures exercise the pinned
 engine through the app. The new DOM cases were tested in desktop WPT.
+
+## 68. Document-scoped external-link activation (1 December 2026)
+
+The engine's external-link path checked the activating tab and the five-second
+window, but not the document recorded with the tap. A link could navigate or
+refresh to a replacement document whose script then requested `mailto:`,
+`tel:` or another external scheme and inherit the old tap. Pop-up activation
+already required the same document; external-link activation now applies the
+same rule.
+
+`UserActivation` in `native/src/activation.rs` owns the tab, document and time.
+The engine supplies the recorded tab's current document when taking the
+activation. A missing or different document refuses the handoff, and a valid
+activation is still spent once. The opener/window handoff is unchanged.
+
+The host regression `an_activation_cannot_cross_a_document_replacement`
+failed against the previous tab-and-time-only rule and passes with the document
+check. `cargo test --lib` passes all 207 host tests and `cargo fmt --check`
+passes. The Android engine module is not compiled by the host suite; the Engine
+workflow must build both ABIs and run the emulator fixtures before merge. No
+physical device or live external app was tested here.
