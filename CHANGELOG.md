@@ -346,6 +346,9 @@ All notable changes to this project are documented here. The format follows
   offering an address that cannot be opened.
 - Failed Nogon and Karakeep searches offer Retry without changing the query;
   rejected credentials and unreadable answers offer Settings directly.
+- An unexpected Nogon or Karakeep read failure now stops the search progress
+  indicator and allows the next query to recover, without exposing exception
+  details.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
