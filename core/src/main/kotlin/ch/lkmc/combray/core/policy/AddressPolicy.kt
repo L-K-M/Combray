@@ -202,7 +202,7 @@ object AddressPolicy {
         if ('@' in authority) return AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS)
         if (authority.isEmpty()) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         val (_, port) = splitPort(authority) ?: return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
-        if (port != null && !validPort(port)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        if (!port.isNullOrEmpty() && !validPort(port)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         return AddressDecision.Navigate(address)
     }
 

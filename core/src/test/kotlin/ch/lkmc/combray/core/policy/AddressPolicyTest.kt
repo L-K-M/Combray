@@ -272,7 +272,6 @@ class AddressPolicyTest {
             "https://example.org:123456/",
             "http://localhost:0/",
             "http://[::1]:65536/",
-            "https://example.org:/",
             "example.org:0",
             "localhost:65536",
             "keep.lan:99999/path",
@@ -289,6 +288,7 @@ class AddressPolicyTest {
         for (input in listOf(
             "https://example.org:1/",
             "https://example.org:65535/",
+            "https://example.org:/",
             "http://localhost:8080/",
             "https://[::1]:8443/path",
             "example.org:1",
