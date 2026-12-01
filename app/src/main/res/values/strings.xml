@@ -164,6 +164,7 @@
 
     <!-- Notices and states -->
     <string name="notice_tab_closed">Tab closed</string>
+    <string name="notice_tab_closed_named">%1$s closed</string>
     <string name="notice_address_not_opened">Combray could not open this address.</string>
     <string name="notice_opened_in_background">Opened in background</string>
     <string name="action_show">Show</string>

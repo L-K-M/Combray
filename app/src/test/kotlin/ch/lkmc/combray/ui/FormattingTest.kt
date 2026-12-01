@@ -163,4 +163,16 @@ class FormattingTest {
         assertEquals(HostlessPage.OTHER, HostlessPage.of("blob:null/0f1e"))
         assertEquals(HostlessPage.OTHER, HostlessPage.of("https://"))
     }
+
+    @Test
+    fun aClosedTabsTitleIsOneBoundedLine() {
+        assertEquals(null, closedTabTitle(null))
+        assertEquals(null, closedTabTitle("  \n\t "))
+        assertEquals("A tidy title", closedTabTitle("  A tidy\n title  "))
+        // Bidi overrides cannot pose as the app's own confirmation.
+        assertEquals("safe", closedTabTitle("sa\u202Efe"))
+        // 120 characters plus the ellipsis.
+        assertEquals(121, closedTabTitle("x".repeat(4_000))?.length)
+        assertTrue(closedTabTitle("x".repeat(4_000))!!.endsWith("\u2026"))
+    }
 }
