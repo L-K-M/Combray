@@ -31,6 +31,15 @@ haptics (#396), find-field focus (#401), a Reader progress bar (#404) and
 Recent/Home projection work (#408). It found no new verified reproduction for
 the blocking and important engine items and did not disturb them.
 
+A parallel review at the same base produced PRs #371 (address-port validation)
+and #373 (remote-search recovery actions), both merged, and PRs #376
+(document-scoped external-link activation) and #387 (unexpected remote-read
+recovery), listed under "Implemented in open PRs". Their implemented findings
+are omitted from the open sections. A Home first-frame layout hypothesis was
+dropped after its regression passed against unchanged main. LongCat and
+DeepSeek helper reviews stalled without findings; no helper output was used as
+evidence.
+
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
@@ -171,9 +180,9 @@ what #303 set out to do.
 Open PRs from the 1 December 2026 review. Each is a small, JVM-tested fix;
 none is merged yet, so none is a claim about main.
 
-- #382 `kkm/address-policy`: a port above 65535 is a malformed address rather
-  than an opened page the engine refuses, and every whitespace character in a
-  known-scheme address is percent-encoded. Tests: `AddressPolicyTest`.
+- #382 `kkm/address-policy`: every whitespace character in a known-scheme
+  address is percent-encoded. Port-range validation is covered by merged
+  #371. Tests: `AddressPolicyTest`.
 - #383 `kkm/report-address`: `ReportAddress.siteAndPath` drops a bare host's
   trailing slash so both spellings trim alike. Tests: `ReportAddressTest`.
 - #384 `kkm/upload-staging-name`: a provider that throws from the name query
@@ -213,6 +222,12 @@ none is merged yet, so none is a claim about main.
 - #408 `codex/projection-off-main`: Recent's filter ranks on
   `Dispatchers.Default` and `HomeLinks.state` takes only the automatic tiles
   the row still needs. Tests: `HomeLinksTest`, Recent tests.
+- #376 `fix/document-scoped-activation`: external-link activation must belong
+  to the current document, so a replacement page cannot inherit an older tap.
+  Tests: `activation::tests::an_activation_cannot_cross_a_document_replacement`.
+- #387 `fix/search-read-failures`: an unexpected Nogon or Karakeep read
+  exception becomes a safe unreachable state, stops progress and lets the next
+  query recover. Tests: `SearchPanelReadFailureTest`.
 
 ## Still open
 
@@ -512,25 +527,6 @@ rendered phrase through search, then clean up the fixtures. Never read/export
 personal history to validate this. Establish actual service versions, path
 prefixes, TLS/network reachability and intended Hister user scope. Effort:
 several days once device/configuration access is available.
-
-### Tie external-app link activation to its document
-
-bugs — important
-
-`native/src/engine.rs:1510-1519` (`take_activation`, call site `:2258`)
-discards the document its activation was recorded for, while the sibling
-pop-up path (`take_document_activation`, `:1525-1531`) requires it "as
-browsers tie activation to the document". A tapped link whose destination
-then navigates on to `mailto:`, `tel:` or `intent:` (script or meta refresh)
-can hand the link to another app with no tap on the new document;
-`page_navigation`'s Allow branch never consumes the activation, so a stale
-tap survives into the next document.
-
-Suggested fix: require the recorded activation's document to be the view's
-current document in `take_activation`, mirroring `take_document_activation`,
-and cover link-then-redirect and link-then-refresh to external schemes in the
-delegate's own tests where possible. Effort: minutes of code plus the native
-build and device verification this session could not run.
 
 ### Bound unanswered sign-in controls
 
@@ -948,19 +944,6 @@ JavaScript. For the worklist, spend a total push budget of about twice the
 node budget and end the walk as the node budget does, with a case in
 `native/src/test/capture.test.mjs`. Effort: about one day for evidence,
 further work depends on the result; the push budget is an hour.
-
-### Offer retry and settings actions for a failed search
-
-usability: fast, convenient, clear — nice-to-have
-
-`HisterSearchPanel.kt` and `KarakeepPanel.kt` show an error notice for a failed
-first search but offer no direct action: after reconnecting, the user must edit
-the query or reopen the scope, and an authentication failure has no shortcut to
-repair it.
-
-Suggested fix: add Retry for transient failures and Settings for
-authentication/configuration failures, keeping existing results during a failed
-later page. Effort: about half a day.
 
 ### Distinguish configuration loading from not configured
 
