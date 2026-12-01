@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -60,12 +60,22 @@ class ReaderContentsTest {
     }
 
     @Test
-    fun contentsListsTheSectionsAndAJumpClosesTheSheet() {
+    fun contentsListsTheSectionsAndAJumpReachesTheSectionAndClosesTheSheet() {
+        val long = article().copy(
+            blocks = listOf(article().blocks.first()) +
+                (0 until 60).map { index ->
+                    ArticleBlock(
+                        BlockKind.PARAGRAPH,
+                        0,
+                        listOf(ArticleSpan("Body $index. " + "More body text. ".repeat(20))),
+                    )
+                } + article().blocks.drop(1),
+        )
         compose.setContent {
             CombrayTheme {
                 Box(Modifier.width(600.dp).height(900.dp)) {
                     ReaderView(
-                        state = ReaderState.Ready("tab", "https://a.test/", article()),
+                        state = ReaderState.Ready("tab", "https://a.test/", long),
                         textSize = TextSize.DEFAULT,
                         onOpenLink = {},
                         onClose = {},
@@ -81,9 +91,9 @@ class ReaderContentsTest {
 
         compose.onNode(hasText("Nested section") and hasClickAction()).performClick()
         compose.waitForIdle()
-        // The sheet's title goes with it; the show-page bar keeps its own Contents button.
-        assertEquals(1, compose.onAllNodesWithText("Contents").fetchSemanticsNodes().size)
-        compose.onNodeWithText("Contents").assertExists()
+        compose.onNodeWithText("Nested section").assertIsDisplayed()
+        // The sheet's clickable row goes with it; the article heading stays, no longer clickable.
+        compose.onNode(hasText("Nested section") and hasClickAction()).assertDoesNotExist()
     }
 
     private fun article() = Article(
