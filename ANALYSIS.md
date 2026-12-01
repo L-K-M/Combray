@@ -63,7 +63,9 @@ trailing slash (#391), secret-store write robustness (#398) and Reader chrome
 with a copy-link action (#407). #381, #388, #391 and #407 overlap #384, #394,
 #383 and #386, so whichever lands first supersedes the other. Its three
 LongCat helper audits stalled without findings; no helper output is used as
-evidence below.
+evidence below. Of those, #378, #388, #391, #398 and #407 are merged; #381 was
+closed as superseded by #384, which put the same display-name guard on main,
+leaving only its cancellation nuance recorded below.
 
 A further concurrent review at the same base (the `opus-3aa6` pass) read the
 Compose UI in full and ran the CI-built arm64 engine of that commit with
@@ -270,20 +272,21 @@ entries are on main; the open ones are not claims about main.
   title, bounded to one line with bidi controls dropped. Tests: `FormattingTest`.
 - #378 `codex/outbox-claim-wakeup`: the outbox books the claim's lease
   deadline at claim time, and a handler that cancels itself fails its job
-  instead of being retried to the attempt limit. Tests: `OutboxTest`.
+  instead of being retried to the attempt limit. Tests: `OutboxTest`. Merged.
 - #381 `codex/upload-name-guard`: a provider that throws from the name query
   but serves the stream still stages under the fallback name. Tests:
-  `UploadStagingCleanupTest`. Overlaps #384.
+  `UploadStagingCleanupTest`. Closed as superseded by #384.
 - #388 `codex/theme-depth-and-splash`: the dark lowest container sits above
   the charcoal surface, and the splash uses the icon's pine tile. Tests:
-  `ThemeContrastTest`. The splash half overlaps #394.
+  `ThemeContrastTest`. Merged. The splash half overlaps #394.
 - #391 `codex/report-address-slash`: `ReportAddress.siteAndPath` drops a bare
-  host's trailing slash. Tests: `ReportAddressTest`. Overlaps #383.
+  host's trailing slash for HTTP(S) only, so file: and app schemes keep their
+  root. Tests: `ReportAddressTest`. Merged; #383 landed the all-schemes trim.
 - #398 `codex/secret-store-robustness`: credential writes use a unique
   temporary name, clean up on failure and clear stale temporaries at startup.
-  Tests: `ConcurrentSecretStoreTest`.
+  Tests: `ConcurrentSecretStoreTest`. Merged.
 - #407 `codex/reader-chrome-and-copy`: the Reader bar keeps the window density
-  and offers Copy link. Tests: `ReaderChromeTest`. Overlaps #386.
+  and offers Copy link. Tests: `ReaderChromeTest`. Merged. Overlaps #386.
 - #389 `codex/fix-page-opened-home`: a page-opened window with a renderer but
   no committed address keeps the browsing bar instead of the Home dock. Tests:
   `BottomBarSwipeTest`.
@@ -697,6 +700,19 @@ a copy only once Servo no longer needs its path.
 Verify traversal/symlink/staging-root boundaries where actually exposed,
 duplicate names, repeated large picks, cancellation and disk-full without
 deleting active attachments. Effort: about half a day.
+
+### Preserve cancellation in UploadStaging's name query
+
+bugs — nice-to-have (1 December 2026, fourth review)
+
+The merged display-name guard (#384) catches every `Exception` from
+`ContentResolver.query`, including a provider's `CancellationException`, and
+treats it as a recoverable metadata failure. A cancellation should propagate
+rather than become a fallback name.
+
+Suggested fix: rethrow `CancellationException` before the general catch, as
+`stage` already does for its own copy. Effort: under an hour with a provider
+that cancels.
 
 ### Order focus changes monotonically
 
