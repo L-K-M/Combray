@@ -341,6 +341,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Page info scrolls, so a long address can be read to its end at large
+  font sizes, and the connection details below it stay reachable.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,

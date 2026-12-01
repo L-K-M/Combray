@@ -851,7 +851,10 @@ fun PageInfoDialog(url: String, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
         title = { Text(displayHost(url)) },
         text = {
-            Column {
+            // Scrolls: Page info is where a long address is read in full, and the dialog bounds
+            // its text to the screen, so at a large font the address and the connection below it
+            // would otherwise be cut off.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.page_info_address), style = MaterialTheme.typography.labelLarge)
                 SelectionContainer { Text(url) }
                 connection?.let {
