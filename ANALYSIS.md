@@ -13,6 +13,12 @@ marked "1 December 2026". Four small fixes are open PRs and are listed under
 sections. The review found no new verified reproduction for the blocking and
 important engine items, and did not disturb them.
 
+A second concurrent review at the same base confirmed the backlog and added the
+entries marked "1 December 2026 (second review)" below. Its four small PRs are
+also listed under "Implemented in open PRs" and are omitted from the open
+sections: a stale engine refusal notice (#379), Recent's main-thread filter
+(#393), a Reader progress line (#397) and Settings write failures (#403).
+
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
@@ -164,6 +170,18 @@ none is merged yet, so none is a claim about main.
 - #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
   instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
   `FormattingTest`.
+- #379 `fix/stale-refusal-notice`: a refusal of a superseded navigation request
+  no longer posts the address-not-opened notice over the page the user is now
+  reading. Tests: `BrowserCoordinatorTest`.
+- #393 `perf/recent-filter-off-main`: Recent's filter runs on
+  `Dispatchers.Default` and `BrowserCoordinator.recent()` moves its combine and
+  sort off the main thread. Tests: `:app:testDebugUnitTest`.
+- #397 `ui/reader-reading-progress`: a thin Reader progress line derived from
+  the first visible item, read in the indicator's draw phase. Tests:
+  `ReaderProgressTest`.
+- #403 `fix/settings-write-failures`: Settings' configuration, check, removal,
+  list, capture and exclusion writes report a failure instead of crashing.
+  Tests: `SettingsLaunchTest`.
 
 ## Still open
 
@@ -570,6 +588,18 @@ Suggested fix: write `maxOf(old, now - 1)` and add a deterministic tiebreaker
 (id) to the ordering queries. Test two same-millisecond focus changes.
 Effort: about half a day.
 
+### A pending Stop is discarded by the next navigation
+
+bugs — nice-to-have (1 December 2026 second review)
+
+`BrowserCoordinator.awaitCommit` sets `view.pendingStop = null` at the start of
+every awaited navigation. A Stop tapped while a load is in flight, then
+followed by a navigation, loses its `PendingStop`; the engine's
+`LoadingStopped` answer then matches nothing in `onLoadingStopped`, so the
+view's `loading` flag is not cleared by that answer. The next commit normally
+repairs it. Low user impact; fix only if the refusal-freshness work (#379)
+touches this state.
+
 ### Report oversized HTTP responses explicitly
 
 general issues — nice-to-have
@@ -742,11 +772,9 @@ Effort: about one hour.
 performance problems, stuttering, and jank — nice-to-have
 
 Recent can re-sort after flow emissions; search now correctly covers retained
-history and caps after filtering. `BrowserCoordinator.recent()` combines and
-sorts up to 5,000 rows without `flowOn(Dispatchers.Default)`, unlike `topSites`
-and `continueTab`, so its transform runs in the UI collector's context; the
-other projections already move this work off the main thread. Home's top-sites
-flow likewise parses,
+history and caps after filtering. `BrowserCoordinator.recent()` combined and
+sorted up to 5,000 rows in the collector's context; open PR #393 moves that
+transform to `Dispatchers.Default`. Home's top-sites flow parses,
 sensitivity-checks and groups every retained visit on each emission and each
 cutoff tick, then caps the tiles at six. Address suggestions rank parsed hosts,
 and several DAO paths have possible index/N+1 costs: history filtering/order,
@@ -1619,17 +1647,6 @@ Suggested fix: derive the relative time from one tick at the screen level, or
 tick only while the sheet is actually visible; scope the tick to the local
 rows' headers and times. Effort: about an hour.
 
-### Run Recent's filter off the main thread
-
-performance problems, stuttering, and jank — nice-to-have
-
-`RecentSheet.kt:153` filters up to 5,000 retained rows with
-`contains(ignoreCase = true)` during composition on the main thread, on every
-keystroke. A large history makes the filter a few milliseconds of jank.
-
-Suggested fix: run the filter on `Dispatchers.Default`, as
-`AddressSuggestions.rank` already does. Effort: about an hour.
-
 ### Answer a second intent without dropping the first sheet
 
 usability: fast, convenient, clear — nice-to-have
@@ -2261,24 +2278,6 @@ queue backs off up to six hours.
 Suggested fix: count consecutive failing drains in the dispatcher and double
 the fallback up to `RetryPolicy`'s ceiling, resetting on the first healthy
 read. Extend `aBrokenQueueStillBooksItsNextWakeup`. Effort: about an hour.
-
-### Report a failed settings write instead of crashing
-
-bugs — nice-to-have
-
-The settings sheet launches its writes bare: Save, Check connection and
-Remove of each service, the Karakeep list choice, Hister's capture switch and
-its exclusions (`SettingsSheet.kt`, eight `scope.launch` blocks). They read
-and write Room, which throws when storage fails (a full disk, an I/O error),
-and nothing catches it, so the app ends. The Home editor, the report drafts
-and the appearance settings catch the same failure and say so.
-
-Suggested fix: catch at each launch as `HomeEditorSheet.change` does and show
-the section's message. `ServiceFormActions.perform` must keep rethrowing
-(`aFailureReleasesTheAdmission` pins it), so the catch belongs at the call
-sites, applied through `complete` so that it respects the form's edit fence.
-Extend `SettingsSheetTest` with throwing `configure` and
-`setCaptureEnabled` stubs. Effort: about two hours.
 
 ### Say which address Check connection checked
 
