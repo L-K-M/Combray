@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -195,6 +196,16 @@ class BottomBarSwipeTest {
         address().performTouchInput { swipe(center, center + Offset(swipeDistance(), 0f)) }
 
         compose.runOnIdle { assertEquals(listOf(TabStep.OLDER), steps) }
+    }
+
+    /** A page-opened window has a renderer but no committed address: it is a page, not Home. */
+    @Test
+    fun aPageOpenedWindowWithAViewKeepsTheBrowsingBar() {
+        showBar(tab = PAGE.copy(url = null, hasView = true))
+
+        compose.onNodeWithContentDescription("Close tab").assertIsDisplayed()
+        compose.onNodeWithText("Nogon").assertDoesNotExist()
+        compose.onNodeWithText("Karakeep").assertDoesNotExist()
     }
 
     @Test

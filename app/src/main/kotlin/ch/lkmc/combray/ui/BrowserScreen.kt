@@ -186,7 +186,9 @@ fun BrowserScreen(
     LaunchedEffect(sheet) { menu.dismiss() }
     val page = tab?.page
     val reloadPull = state.reloadPull?.takeIf { it.page == page }
-    val home = tab?.url == null
+    // A tab with a renderer but no committed address yet (a page-opened window) is a page,
+    // not the internal Home: it gets the browsing bar, and its address arrives with its commit.
+    val home = tab == null || tab.isHome
     val stopHomeInput: () -> Unit = {
         homeMode = AddressEditorMode.IDLE
         // The field keeps its own draft; its launch prefill must not seed a later Home.
