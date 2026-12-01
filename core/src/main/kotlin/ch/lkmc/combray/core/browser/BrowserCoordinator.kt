@@ -877,10 +877,19 @@ class BrowserCoordinator(
             }
             is EngineEvent.LoadStatus -> view(event.view)?.let {
                 if (event.document == it.currentDocument && event.document != it.stoppedDocument && event.attribution != Attribution.STALE) {
-                    it.loading = event.phase != LoadPhase.COMPLETE
-                    if (event.phase == LoadPhase.COMPLETE) {
-                        scheduleCapture(it, event.document, it.currentPage?.address, captureTiming.settleMs)
-                        showPendingMediaNotice(it, event.document)
+                    when (event.phase) {
+                        LoadPhase.STARTED -> it.loading = true
+                        // Progress within a load the commit or STARTED began, never the start of
+                        // one: Servo also reports it for the shown page whenever a script binds a
+                        // <body> into another document of its window (Reader view's Readability
+                        // clone, createHTMLDocument), long after the page loaded, and nothing
+                        // completes that "load".
+                        LoadPhase.HEAD_PARSED -> Unit
+                        LoadPhase.COMPLETE -> {
+                            it.loading = false
+                            scheduleCapture(it, event.document, it.currentPage?.address, captureTiming.settleMs)
+                            showPendingMediaNotice(it, event.document)
+                        }
                     }
                 }
             }

@@ -341,6 +341,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A page no longer looks like it is loading forever after Reader view, or
+  after its own scripts build another document: the progress line stops,
+  the Reader toggle comes back in place of Stop, and pull-to-reload works.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
