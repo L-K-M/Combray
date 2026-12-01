@@ -19,6 +19,12 @@ also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
 (#393), a Reader progress line (#397) and Settings write failures (#403).
 
+A further concurrent review at the same base read the app, core, engine and
+native sources. Its new entries are marked "1 December 2026 (third review)";
+its two small PRs (#389 and #409) are listed under "Implemented in open PRs".
+It checked and dismissed two candidate findings, recorded at the end of the
+Nice-to-have section, and corrected two stale statements in existing entries.
+
 The app renamed Hister to Nogon on 25 November 2026; older entries below use the
 service's former name.
 
@@ -267,6 +273,12 @@ none is merged yet, so none is a claim about main.
   Tests: `ConcurrentSecretStoreTest`.
 - #407 `codex/reader-chrome-and-copy`: the Reader bar keeps the window density
   and offers Copy link. Tests: `ReaderChromeTest`. Overlaps #386.
+- #389 `codex/fix-page-opened-home`: a page-opened window with a renderer but
+  no committed address keeps the browsing bar instead of the Home dock. Tests:
+  `BottomBarSwipeTest`.
+- #409 `codex/fix-recents-relaunch`: `MainActivity.onNewIntent` filters
+  `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, so a Recents relaunch does not re-open
+  the task's original link, share or shortcut. Tests: `HistoryRelaunchTest`.
 
 ## Still open
 
@@ -670,10 +682,11 @@ touches this state.
 
 general issues — nice-to-have
 
-`core/integration/HttpTransport.kt:87–99` reads one byte beyond the response
-cap but returns only the prefix, expecting a parser to reject truncation.
-A valid JSON prefix plus a large suffix can instead appear valid, and normal
-oversized responses lose their useful size-failure diagnosis.
+`core/integration/HttpTransport.kt`'s `readBounded` keeps the first
+`maxResponseBytes` of a larger response and returns the prefix, expecting a
+parser to reject truncation. A valid JSON prefix plus a large suffix can
+instead appear valid, and normal oversized responses lose their useful
+size-failure diagnosis.
 
 Suggested fix: return an explicit bounded-response failure/category and map
 it consistently in the clients. Preserve memory limits and redirect/credential
@@ -1800,6 +1813,9 @@ bugs — nice-to-have
 players that fight over audio focus and reveal each other on close.
 `PlaybackRequests.kt:13-20` evicts at four entries: a fifth rapid offer evicts
 an id whose activity is still launching, and that player flashes and closes.
+`PlayerActivity.onDestroy` also removes its request only when `isFinishing`, so
+a destruction without `finish()` leaves the media address in that cache until
+the cap evicts it.
 
 Suggested fix: `launchMode="singleTop"` with `onNewIntent` replacing the
 request (or a single-player guard), and refuse or hold offers while a player
@@ -2447,3 +2463,135 @@ a macOS-style command palette built from `AddressSuggestions` and
 
 Suggested fix: prototype one explicit action, keep it local, and do not add
 network autosuggest. Effort: about a day.
+
+### Do not crash on a hostless https address in `kagiQuery`
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`AddressPolicy.kagiQuery` calls `uri.host.equals(...)` and
+`uri.scheme.equals(...)` without a null check. `URI("https:///search?q=x")`
+has a null host, so a tab whose committed address has no host would crash the
+address editor. Servo normalises web addresses, so this is a defensive fix
+rather than a reported crash.
+
+Suggested fix: safe calls (`uri.host?.equals(...) == true`) and a test for a
+hostless `https:` address. Effort: under an hour.
+
+### Show a page-opened window as loading until its first commit
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 third review)
+
+`BrowserCoordinator.onTabOpened` creates a logical tab with no address and a
+live native view. `LiveView.loading` defaults to false and no app request arms
+`awaitingCommit`, so `publish()` reports no loading and the bar shows neither
+a progress line nor Stop until the first commit. The page-opened fix (#389)
+gave the window the browsing bar; the blank state still has no progress.
+
+Suggested fix: set the view's loading state on `onTabOpened` and clear it on
+the first commit, on a refusal with no document, and when the window closes.
+Test a `window.open` before its first commit. Effort: about half a day with a
+device run.
+
+### Read the text-size draft once per button
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`TextSizeDialog` derives `enabled` from `size = current()` at composition, but
+the click handlers call `current().smaller()` / `current().larger()` again. A
+durable write completing between composition and the click can leave an
+enabled button that does nothing, or a disabled button that had a step.
+
+Suggested fix: call `onChange` with the already-computed `smaller` / `larger`
+and add a Compose test that changes the durable value mid-dialog. Effort: under
+an hour.
+
+### Base media mixed content on the page, not the referrer
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`MediaPolicy.origin` sets `secure` when the page, its blob maker, or the
+referrer is https. The document making the request decides mixed content, so
+an `http:` iframe with an `https:` parent is treated as secure and its `http:`
+media is allowed. This is permissive, not a device-rule hole, but it is not
+the documented rule.
+
+Suggested fix: base `secure` on the page (or its blob maker) alone and add a
+`MediaPolicyTest` case for an http page with an https referrer. Effort: under
+an hour.
+
+### Decide whether a bare host's trailing slash is one Hister document
+
+general issues — nice-to-have (1 December 2026 third review)
+
+`HisterIntegration.documentKey` keeps a trailing slash, so `https://host` and
+`https://host/` are different capture keys. If the deployed Hister normalises
+the bare host's slash away, one page is captured as two documents; if it does
+not, the key is correct. The inspected revision does not settle it.
+
+Suggested fix: verify against the installed server, then either strip the
+slash in the key or document the choice. Effort: under an hour once the server
+contract is known.
+
+### Report a succeeded save without a receipt as Saved
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`Integrations.saveStatus` requires `saves.hasCreationReceipt(job)` to call a
+succeeded job `Saved`. A succeeded job written before the receipt travelled in
+its payload has no receipt, so the row falls through to `Pending` forever
+after an upgrade. No installed release exists yet, so this is a migration edge
+rather than a live defect.
+
+Suggested fix: treat a succeeded job with a matching saved row as `Saved` even
+without a receipt, or backfill the receipt in the schema-6 migration. Effort:
+under an hour.
+
+### Try a home-screen widget
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 third review)
+
+Android's counterpart to a macOS widget: a small Combray widget with the
+Continue card and a search field that opens the address editor. It reuses the
+existing `continueTab` projection and `LaunchRequest.EditNewTab`; no new data
+model and no remote data.
+
+Suggested fix: prototype one widget, keep the Continue projection local, and
+make the search field open the existing editor rather than a second search
+path. Effort: about a day.
+
+### Try a focus mode for reading
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 third review)
+
+The bottom bar already auto-hides on scroll. A deliberate mode that keeps it
+hidden and reveals it on a tap or a scroll up would serve long articles and
+video. The first tap must always reveal, so the mode cannot trap the user.
+
+Suggested fix: add a control in the toolbar menu, keep the reveal gesture
+obvious, and test with the scroll-edge button and the find bar. Effort: about
+half a day.
+
+### Try a Reader drop cap and a save bloom
+
+aesthetics and theming — nice-to-have (1 December 2026 third review)
+
+Two small, literary details: a single large initial letter on the first
+paragraph of a Reader article (same serif and ink as the body, disabled for
+RTL and very short articles), and a slight spring overshoot on the Save icon's
+Saved state, paired with the existing haptic. Both are local and respect
+reduced motion.
+
+Suggested fix: try one at a time with contrast and large-type checks; a drop
+cap must not touch links or page-controlled fonts. Effort: about half a day
+per treatment.
+
+### Checked and dismissed on 1 December 2026 (third review)
+
+general issues — nice-to-have (1 December 2026 third review)
+
+- The media offer snackbar does not outlive its page: a Robolectric test
+  showed the `LaunchedEffect` key change cancels the suspended `showSnackbar`
+  and clears `currentSnackbarData`.
+- `IncomingIntents.oneLine` dropping leading Unicode whitespace is pinned by
+  `IncomingIntentsTest`; the open question is recorded in "Decide how shared
+  text treats Unicode whitespace".
