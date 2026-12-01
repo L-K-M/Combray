@@ -128,8 +128,12 @@ class UploadStagingIoTest {
             }
         }
 
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-            ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            // The name and size queries already tolerate a throwing provider; this fake's
+            // failure is a copy failure, so it belongs here.
+            failure?.let { throw it }
+            return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0

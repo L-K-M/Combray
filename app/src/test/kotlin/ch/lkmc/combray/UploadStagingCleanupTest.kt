@@ -157,6 +157,19 @@ class UploadStagingCleanupTest {
     }
 
     @Test
+    fun aProviderThatCannotNameAFileStillStagesIt() = runBlocking {
+        staging.clear()
+        provider.failProjection = OpenableColumns.DISPLAY_NAME
+
+        val paths = staging.stagedPaths(listOf(uri))
+
+        // The name only labels the copy; a provider that throws from query but serves the stream
+        // still uploads, under the fallback name.
+        assertEquals(UploadStaging.safeName(null), File(paths.single()).name)
+        assertEquals(CONTENT, File(paths.single()).readText())
+    }
+
+    @Test
     fun cancellationIsNotReportedAsAFailure() = runBlocking {
         val reading = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -199,6 +212,7 @@ class UploadStagingCleanupTest {
 
     private class PickedFileProvider(private val source: File) : ContentProvider() {
         var failure: RuntimeException? = null
+        var failProjection: String? = null
         var reading: CountDownLatch? = null
         var release: CountDownLatch? = null
 
@@ -213,6 +227,10 @@ class UploadStagingCleanupTest {
             sortOrder: String?,
         ): Cursor {
             failure?.let { throw it }
+            val failProjection = failProjection
+            if (failProjection != null && projection?.contains(failProjection) == true) {
+                throw IllegalStateException("cannot name")
+            }
             val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
             return MatrixCursor(columns).apply {
                 addRow(columns.map { column ->

@@ -137,10 +137,20 @@ class UploadStaging(
         null
     }
 
-    private fun displayName(uri: Uri): String? =
+    /**
+     * The provider's display name, or null when it cannot say. A provider may throw from
+     * [ContentResolver.query] and still serve the stream; the name only labels the staged copy, so
+     * a failure here falls back to [FALLBACK_NAME] and the pick continues.
+     */
+    private fun displayName(uri: Uri): String? = try {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        null
+    }
 
     /** Copying on would leave less than [reserveBytes] free on [root]. */
     private class OutOfStagingSpace : IOException("staging would leave too little free space")
