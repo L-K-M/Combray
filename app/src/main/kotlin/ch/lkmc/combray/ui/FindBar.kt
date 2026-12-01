@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -60,6 +64,15 @@ fun FindBar(state: FindState, onFind: (String, FindStep) -> Unit, onClose: () ->
         onFind(text, step)
     }
     val focus = remember { FocusRequester() }
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+
+    // The field owns focus while the bar is open. Request it once the field is placed (a
+    // composition-time request can precede attachment), and again when the keyboard hides, so
+    // hardware keys still land in the query instead of going nowhere.
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible) focus.requestFocus()
+    }
 
     // One search per pause in typing, not per keystroke; Search or a step may have asked already.
     LaunchedEffect(query) {
@@ -67,7 +80,6 @@ fun FindBar(state: FindState, onFind: (String, FindStep) -> Unit, onClose: () ->
         delay(TYPING_PAUSE_MS)
         if (query != asked) ask(query, FindStep.FIRST)
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
 
     // The answer belongs to the query the page was asked about, not to text typed since.
     val outcome = state.outcome.takeIf { query == state.query }
@@ -82,7 +94,7 @@ fun FindBar(state: FindState, onFind: (String, FindStep) -> Unit, onClose: () ->
                 label = { Text(stringResource(R.string.action_find_in_page), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { ask(query, FindStep.NEXT) }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).focusRequester(focus).onPlaced { focus.requestFocus() },
             )
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A live region: TalkBack announces each new position or "No matches".
