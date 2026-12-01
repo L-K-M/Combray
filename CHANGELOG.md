@@ -206,6 +206,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Text fields, menus, snackbars and chips use Combray's corner sizes
+  instead of Material's squarer defaults, matching its cards, tiles and
+  address bar.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 

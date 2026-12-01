@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -206,7 +205,7 @@ internal fun ToolbarMenu(state: ToolbarMenuState, tab: ActiveTab?, readerDisplay
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = maxHeight - available, end = end)
                 .width(MENU_WIDTH).heightIn(max = available)
                 .semantics { paneTitle = title; isTraversalGroup = true },
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 8.dp,
