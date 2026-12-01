@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -502,7 +501,7 @@ private fun SiteTile(letter: String) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(TILE_SIZE)
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(TILE_CORNER))
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
             .clearAndSetSemantics {},
     ) {
         Text(
@@ -630,5 +629,4 @@ private const val DETAIL_SEPARATOR = " · "
 private const val CURRENT_TAB_ALPHA = 0.5f
 private const val WEEKDAY_SKELETON = "EEEE"
 private val TILE_SIZE = 32.dp
-private val TILE_CORNER = 9.dp
 private val TILE_LETTER_SIZE = 14.dp

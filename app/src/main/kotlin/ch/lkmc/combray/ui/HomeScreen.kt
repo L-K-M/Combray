@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -212,7 +211,7 @@ private fun ContinueCard(tab: RecentItem.OpenTab, onContinue: (String) -> Unit) 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Surface(
             onClick = { onContinue(tab.tabId) },
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; role = Role.Button },
         ) {
@@ -253,7 +252,7 @@ private fun HomeTile(link: HomeLink, onOpenUrl: (String) -> Unit, onOptions: (Ho
     val title = link.title?.takeIf { link.pinId != null && it.isNotBlank() } ?: displayHost(link.url)
     val open = stringResource(R.string.home_open_site, title)
     val options = stringResource(R.string.home_link_options, title)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = modifier) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 88.dp)
                 .combinedClickable(onClick = { onOpenUrl(link.url) }, onLongClick = { onOptions(link) }, onLongClickLabel = options, role = Role.Button)
@@ -263,7 +262,7 @@ private fun HomeTile(link: HomeLink, onOpenUrl: (String) -> Unit, onOptions: (Ho
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
-                Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(9.dp)),
+                Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(monogram(link.url), color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.titleMedium)

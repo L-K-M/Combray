@@ -2,9 +2,11 @@ package ch.lkmc.combray.ui
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import ch.lkmc.combray.core.browser.ThemeMode
 
@@ -150,6 +153,21 @@ internal val DarkColors = darkColorScheme(
     onTertiaryFixedVariant = MadeleineDeep,
 )
 
+/**
+ * Corner sizes for Material's own components. Its baseline rounds text fields, menus and
+ * snackbars by 4dp and chips by 8dp, beside Combray's 12dp cards and tiles, 16dp menu and 24dp
+ * address pill, so stock parts looked squarer than the app around them. One scale, a step rounder
+ * at the small end, keeps them in the same family; medium and large are the cards' and the
+ * menu's own sizes, and extraLarge stays Material's for sheets and dialogs.
+ */
+internal val CombrayShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 @Composable
 fun CombrayTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = when (themeMode) {
@@ -169,7 +187,7 @@ fun CombrayTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable (
         }
     }
     CompositionLocalProvider(LocalDarkTheme provides dark) {
-        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, shapes = CombrayShapes, content = content)
     }
 }
 
