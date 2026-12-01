@@ -341,6 +341,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The address editor rejects ports outside 1–65535 before navigation,
+  including scheme-less home addresses and bracketed IPv6, instead of
+  offering an address that cannot be opened.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
