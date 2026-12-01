@@ -360,6 +360,8 @@ All notable changes to this project are documented here. The format follows
 - A killed credential write no longer leaves an orphan temporary file behind,
   and two concurrent writes to one credential cannot interleave their bytes
   into an unreadable ciphertext.
+- A report's trimmed address no longer keeps a bare trailing slash, so the
+  preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
