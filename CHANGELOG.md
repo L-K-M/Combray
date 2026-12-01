@@ -206,6 +206,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The new-tab page maps only the frequent-site tiles it still has room for,
+  so a long history no longer builds thousands of discarded tiles on every
+  ranking update.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 

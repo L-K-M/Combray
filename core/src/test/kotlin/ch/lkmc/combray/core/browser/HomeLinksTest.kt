@@ -137,6 +137,18 @@ class HomeLinksTest {
     }
 
     @Test
+    fun fullPinsLeaveNothingToMapFromALargeRanking() {
+        repeat(HOME_LINK_LIMIT) { pin("https://p$it.test/", "P$it") }
+        val ranking = (0 until 2_000).map { "s$it.test" }.toTypedArray()
+
+        val state = state(*ranking)
+
+        // Every slot is a pin: no automatic tile survives, whatever the ranking holds.
+        assertEquals(HOME_LINK_LIMIT, state.links.size)
+        assertTrue(state.links.all { it.pinId != null })
+    }
+
+    @Test
     fun anAddressIsPinnedAsThePolicyWouldNavigateToIt() {
         assertEquals(HomePinResult.SAVED, save(url = "example.com/page?q=1", title = "  "))
 
