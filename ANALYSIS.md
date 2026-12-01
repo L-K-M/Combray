@@ -17,7 +17,8 @@ A second concurrent review at the same base confirmed the backlog and added the
 entries marked "1 December 2026 (second review)" below. Its four small PRs are
 also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
-(#393), a Reader progress line (#397) and Settings write failures (#403).
+(#393), a Reader progress line (#397) and Settings write failures (#403). #379
+merged as `73f3b77f`; the other three remain open.
 
 A further concurrent review at the same base read the app, core, engine and
 native sources. Its new entries are marked "1 December 2026 (third review)";
@@ -214,9 +215,6 @@ none is merged yet, so none is a claim about main.
 - #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
   instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
   `FormattingTest`.
-- #379 `fix/stale-refusal-notice`: a refusal of a superseded navigation request
-  no longer posts the address-not-opened notice over the page the user is now
-  reading. Tests: `BrowserCoordinatorTest`.
 - #393 `perf/recent-filter-off-main`: Recent's filter runs on
   `Dispatchers.Default` and `BrowserCoordinator.recent()` moves its combine and
   sort off the main thread. Tests: `:app:testDebugUnitTest`.
@@ -675,8 +673,8 @@ every awaited navigation. A Stop tapped while a load is in flight, then
 followed by a navigation, loses its `PendingStop`; the engine's
 `LoadingStopped` answer then matches nothing in `onLoadingStopped`, so the
 view's `loading` flag is not cleared by that answer. The next commit normally
-repairs it. Low user impact; fix only if the refusal-freshness work (#379)
-touches this state.
+repairs it. Low user impact; the merged refusal-freshness work (#379) does not
+touch this state.
 
 ### Report oversized HTTP responses explicitly
 
