@@ -40,6 +40,12 @@ dropped after its regression passed against unchanged main. LongCat and
 DeepSeek helper reviews stalled without findings; no helper output was used as
 evidence.
 
+A further independent pass at the same base added the entries marked
+"1 December 2026 (independent pass)" below. Its two PRs are listed under
+"Implemented in open PRs": a Reader contents outline (#372) and an Undo close
+snackbar that names the page (#377). A third PR (#374) made the same
+`HomeLinks.state` change as #408 and was closed as a duplicate.
+
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
@@ -228,6 +234,12 @@ none is merged yet, so none is a claim about main.
 - #387 `fix/search-read-failures`: an unexpected Nogon or Karakeep read
   exception becomes a safe unreachable state, stops progress and lets the next
   query recover. Tests: `SearchPanelReadFailureTest`.
+- #372 `codex/reader-contents-20261201`: Reader view gains a Contents action and
+  sheet when the article has headings; rows carry heading semantics, cap visual
+  indentation and jump to the heading's list position. Tests:
+  `ReaderContentsTest`.
+- #377 `codex/undo-close-title`: the Undo close snackbar names a usable closed-tab
+  title, bounded to one line with bidi controls dropped. Tests: `FormattingTest`.
 
 ## Still open
 
@@ -1035,6 +1047,52 @@ Suggested fix: prototype a width-aware indentation cap while keeping semantic
 nesting and ordered markers; compare narrow, RTL and large-type examples.
 Effort: about half a day.
 
+### Do not report a Reader scroll edge from layout growth
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass)
+
+`ReaderView.kt` derives `ScrollEdge` from changes to
+`(firstVisibleItemIndex, firstVisibleItemScrollOffset, viewportSize)` while
+scrolling. Content inserted or relayouted above the viewport (a font-scale
+change, a link annotation settling) moves the anchor without a user gesture and
+can report `BOTTOM`, surfacing "Scroll to top" unasked. Not reproduced on a
+device; #386 and #404 touch nearby Reader chrome.
+
+Suggested fix: reproduce with a long article and a font-scale change; if
+confirmed, require an actual drag delta before publishing a direction, or
+compare item keys rather than offsets. Effort: about half a day.
+
+### The bottom bar stacks on almost every phone
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass, owner call)
+
+`BottomBar.kt` sets `ADDRESS_MIN_WIDTH = 132dp + 2 * 48dp` and
+`STACKED_BAR_BELOW = 6 * 48dp + ADDRESS_MIN_WIDTH` (about 516dp). Every current
+phone is narrower, so the address always takes its own row and the bar is about
+112dp plus its divider. That follows the owner's below-400dp rule and keeps six
+48dp actions, but it spends a large share of a small screen and reads taller
+than the design reference's quiet bar. The reserved width exists because Play
+and Reader live inside the chip.
+
+Suggested fix: compare screenshots before acting; options are moving those two
+tasks into More (they already exist there) or shrinking the reserved host width
+and ellipsizing earlier. This is an aesthetic judgment, not a defect. Effort:
+about half a day including device captures.
+
+### Empty and error states are plain
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass)
+
+`OverlayMessage`, `EmptyRecent`, `ReaderMessage` and the remote search notices
+are functional but visually interchangeable: body text with a small button, no
+icon, accent or consistent vertical rhythm. #392 gives Home's own empty Quick
+links section its own explanation; the shared surfaces remain plain. A quiet
+pine glyph or rule and one shared empty-state component would make failures
+feel designed. Keep live regions and contrast; draw no decorative lock.
+
+Suggested fix: introduce one shared quiet empty/error surface, use it in those
+places, then check light/dark and 200% type. Effort: about half a day.
+
 ### Verify the remote search fields' Search action
 
 usability: fast, convenient, clear — nice-to-have
@@ -1166,17 +1224,15 @@ usability: fast, convenient, clear — nice-to-have
 
 Forgetting a site asks for confirmation and states its local-versus-remote
 scope, visit removal is a deliberate tap, and the close Undo restores
-whether the closed tab was focused. Two gaps remain: the Undo snackbar says
-only "Tab closed" instead of the closed tab's bounded title with an untitled
-fallback, and removing a Hister exclusion is immediate, with no confirmation
-or explanation that it can enable future capture. A short-lived Forget undo
-would also have to restore affected capture state atomically, not just
-paint the row back.
+whether the closed tab was focused; the snackbar now names a usable closed-tab
+title (#377). One gap remains: removing a Hister exclusion is immediate, with no
+confirmation or explanation that it can enable future capture. A short-lived
+Forget undo would also have to restore affected capture state atomically, not
+just paint the row back.
 
-Suggested fix: use the available bounded title in Undo close, and give
-exclusion removal a truthful scope confirmation and useful empty-list
-guidance. Keep explicit close-and-forget semantics. Effort: about one day;
-never claim an already delivered remote capture can be unsent.
+Suggested fix: give exclusion removal a truthful scope confirmation and useful
+empty-list guidance. Keep explicit close-and-forget semantics. Effort: about
+half a day; never claim an already delivered remote capture can be unsent.
 
 ### Offer bulk tab actions without splitting Recent's mental model
 
@@ -1243,21 +1299,14 @@ font work, retaining actual document identity, opt-in capture and exclusions.
 Use the owner-selected renderer, not a second HTML browser engine. Effort:
 several days with native/device PDF fixtures.
 
-### Offer a Reader article outline
-
-missing features — nice-to-have
-
-`ReaderView.kt` renders heading blocks with heading semantics but offers no
-outline, so a reader of a long article must scroll to rediscover sections even
-though heading blocks and lazy-list positions already exist.
-
-Suggested fix: offer a compact bottom outline sheet with accessible heading
-labels and jump-to-section actions; do not add permanent chrome. Effort: about
-one day.
-
 ### Preserve a document-keyed Reader reading seam
 
 novel, delightful, or quirky ideas worth trying — nice-to-have
+
+The contents half of this idea is implemented (#372): Reader view lists its
+headings and jumps to them. Progress-line variants are open in #397 and #404.
+What remains is the per-document seam itself, plus an approximate reading-time
+cue.
 
 `ReaderView.kt:168–228` owns a new lazy-list state when Reader is recreated.
 A brief trip to the page or another tab can therefore lose a long article's
