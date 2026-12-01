@@ -160,6 +160,8 @@
     <string name="recent_show_matching">Show matching recent pages</string>
     <string name="recent_today">Today</string>
     <string name="recent_yesterday">Yesterday</string>
+    <!-- When a tab or page was last used, for anything within the last minute. -->
+    <string name="time_just_now">Just now</string>
     <string name="recent_new_tab_row">New tab</string>
 
     <!-- Notices and states -->

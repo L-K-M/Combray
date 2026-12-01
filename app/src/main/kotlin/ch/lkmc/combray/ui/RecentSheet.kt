@@ -453,12 +453,13 @@ private fun RecentRow(
         else -> stringResource(R.string.recent_open_marker)
     }
     // Open tabs show their time too, so two tabs on one page can be told apart.
+    val ago = relativeTime(item.time, now)
     val details = buildAnnotatedString {
         marker?.let {
             withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Medium)) { append(it) }
             append(DETAIL_SEPARATOR)
         }
-        append(listOfNotNull(host, relativeTime(item.time, now)).joinToString(DETAIL_SEPARATOR))
+        append(listOfNotNull(host, ago).joinToString(DETAIL_SEPARATOR))
     }
 
     ListItem(

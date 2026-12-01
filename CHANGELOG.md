@@ -341,6 +341,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Recent and Home's Continue card say "Just now" for a page used within
+  the last minute, instead of "0 min. ago".
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
