@@ -8,10 +8,11 @@ identified as such where their current impact still needs reproduction.
 
 A 1 December 2026 review of `origin/main` at `0efc9f61` read the app, core,
 engine and native sources and confirmed the backlog below. Its new entries are
-marked "1 December 2026". Four small fixes are open PRs and are listed under
-"Implemented in open PRs"; per the rule above they are omitted from the open
-sections. The review found no new verified reproduction for the blocking and
-important engine items, and did not disturb them.
+marked "1 December 2026". Its four small fixes merged in #382 (`74b9a771`),
+#383 (`d1bc2af8`), #384 (`0fd4896c`) and #385 (`42ec2260`) and are recorded
+under "Implemented in open PRs"; per the rule above they are omitted from the
+open sections. The review found no new verified reproduction for the blocking
+and important engine items, and did not disturb them.
 
 A second concurrent review at the same base confirmed the backlog and added the
 entries marked "1 December 2026 (second review)" below. Its four small PRs are
@@ -221,20 +222,21 @@ what #303 set out to do.
 
 ## Implemented in open PRs
 
-Open PRs from the 1 December 2026 review. Each is a small, JVM-tested fix;
-none is merged yet, so none is a claim about main.
+Small fixes from the 1 December 2026 reviews. Each is JVM-tested. Merged
+entries are on main; the open ones are not claims about main.
 
 - #382 `kkm/address-policy`: every whitespace character in a known-scheme
   address is percent-encoded. Port-range validation is covered by merged
-  #371. Tests: `AddressPolicyTest`.
+  #371. Tests: `AddressPolicyTest`. Merged as `74b9a771`.
 - #383 `kkm/report-address`: `ReportAddress.siteAndPath` drops a bare host's
   trailing slash so both spellings trim alike. Tests: `ReportAddressTest`.
+  Merged as `d1bc2af8`.
 - #384 `kkm/upload-staging-name`: a provider that throws from the name query
   but serves the stream still stages, under the fallback name. Tests:
-  `UploadStagingIoTest`.
+  `UploadStagingIoTest`. Merged as `0fd4896c`.
 - #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
   instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
-  `FormattingTest`.
+  `FormattingTest`. Merged as `42ec2260`.
 - #386 `codex/reader-chrome`: the reader's text-size zoom applies only to the
   article subtree, so the show-page bar and scroll button keep the system
   scale; a copy-link action joins Show the page through the sensitive
