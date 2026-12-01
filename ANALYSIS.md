@@ -19,6 +19,18 @@ also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
 (#393), a Reader progress line (#397) and Settings write failures (#403).
 
+The app renamed Hister to Nogon on 25 November 2026; older entries below use the
+service's former name.
+
+A third concurrent review at the same base (the `codex` pass) confirmed the
+backlog and added the entries marked "1 December 2026 (codex review)" below.
+Its seven small PRs are listed under "Implemented in open PRs" and are omitted
+from the open sections: Reader chrome scale and copy-link (#386), Home's first
+paint and empty state (#392), the splash tile (#394), gesture-threshold
+haptics (#396), find-field focus (#401), a Reader progress bar (#404) and
+Recent/Home projection work (#408). It found no new verified reproduction for
+the blocking and important engine items and did not disturb them.
+
 The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
@@ -182,6 +194,25 @@ none is merged yet, so none is a claim about main.
 - #403 `fix/settings-write-failures`: Settings' configuration, check, removal,
   list, capture and exclusion writes report a failure instead of crashing.
   Tests: `SettingsLaunchTest`.
+- #386 `codex/reader-chrome`: the reader's text-size zoom applies only to the
+  article subtree, so the show-page bar and scroll button keep the system
+  scale; a copy-link action joins Show the page through the sensitive
+  clipboard path. Tests: `ReaderChromeTest`.
+- #392 `codex/home-first-paint`: Home paints its wordmark, heading and dock
+  before the links flow answers, and an empty Quick links section explains
+  itself. Tests: `HomeEmptyTest`.
+- #394 `codex/splash-pine`: the launch window uses the icon's pine background
+  so the ivory mark reads in light and dark schemes.
+- #396 `codex/gesture-haptics`: one Confirm haptic at the tab-swipe and
+  pull-to-reload thresholds, once per crossing. Tests: `BottomBarSwipeTest`,
+  `ReloadPullIndicatorTest`.
+- #401 `codex/find-focus`: the find field requests focus from `onPlaced` and
+  again when the IME hides while the bar is open. Tests: `FindBarFocusTest`.
+- #404 `codex/reader-progress`: a thin Reader progress bar derived from the
+  lazy-list state and read in the draw phase. Tests: `ReaderProgressTest`.
+- #408 `codex/projection-off-main`: Recent's filter ranks on
+  `Dispatchers.Default` and `HomeLinks.state` takes only the automatic tiles
+  the row still needs. Tests: `HomeLinksTest`, Recent tests.
 
 ## Still open
 
@@ -789,19 +820,6 @@ visits and jobs. Add composite indexes or cache genuinely hot projections
 only with measured benefit, preserving migrations and deletion semantics.
 The candidate `visits(failed,lastSeenAt)` index is not automatically better
 than existing indexes. Effort: one to two days.
-
-### Take only the Home tiles the row still needs
-
-performance problems, stuttering, and jank — nice-to-have
-
-`HomeLinks.kt:88–100` maps every eligible site to a `HomeLink` before taking
-`HOME_LINK_LIMIT`, even when pins already fill the row. Large histories cause
-unnecessary allocations off the main thread on every ranking emission; no
-visible jank is established.
-
-Suggested fix: take only the remaining slots with a lazy sequence, preserving
-ranking and suppression semantics; profile ranking separately before broader
-changes. Effort: about two hours.
 
 ### Measure startup, live views, memory and power on the owner's device
 
@@ -1590,18 +1608,6 @@ rotation, clearing it on dismissal and process death. Do not re-display stored
 credentials or put the draft into a saved-state Bundle. Verify rotation,
 dismissal and process-loss behavior. Effort: about half a day.
 
-### Offer copying the article's address from Reader view
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-Reader view's top bar (`ReaderView.kt` `ShowPageBar`) offers only "Show the
-page"; a passage's source cannot be copied or shared without leaving the
-article.
-
-Suggested fix: add a "Copy link" action next to "Show the page", reusing
-`copyAddressToClipboard` (sensitive-marked like the bar's long-press copy).
-Effort: small.
-
 ### Keep the engine-start overlay behind the engine state
 
 visual issues and layout problems — nice-to-have
@@ -1611,28 +1617,6 @@ visual issues and layout problems — nice-to-have
 shows "page crashed" with a Reload button that cannot work yet.
 
 Suggested fix: check `STARTING` before `tab.crashed`. Effort: about 15 minutes.
-
-### Paint Home's wordmark before the links arrive
-
-visual issues and layout problems — nice-to-have
-
-`HomeScreen.kt:104-108` paints an empty background while the links flow is
-loading; the wordmark, heading and tiles appear together a moment later on
-every cold start on Home.
-
-Suggested fix: paint the wordmark and heading at once and load only the tiles
-below them. Effort: about an hour.
-
-### Re-request Find focus after the keyboard hides
-
-usability: fast, convenient, clear — nice-to-have
-
-`FindBar.kt:70` requests focus once per composition. After the user dismisses
-the keyboard (Back), the find field keeps no focus and hardware-keyboard typing
-goes nowhere until they tap it.
-
-Suggested fix: re-request focus when the IME hides while the find bar is open,
-or make the whole bar focusable. Effort: about 30 minutes.
 
 ### Do not wake the process to refresh relative times
 
@@ -1892,31 +1876,6 @@ sheet. Only Recent hosts its own snackbars.
 Suggested fix: render a notice host inside each sheet as Recent does, or move
 the host above sheets. Effort: half a day.
 
-### Restore the splash icon's tile
-
-visual issues and layout problems — nice-to-have
-
-`values/themes.xml:13-16` uses `ic_launcher_foreground` (the ivory glyph and
-its pine tile) on the `window_background` color: against the dark night
-background the pine tile at roughly 1.6:1 all but disappears, and against
-light paper the ivory glyph at roughly 1.1:1 half-does, so the launch screen
-never reads as the launcher icon.
-
-Suggested fix: set `windowSplashScreenBackground` to the icon's pine tile
-color, or use the full adaptive `@mipmap/ic_launcher`. Effort: an hour.
-
-### Keep reader chrome out of the reader zoom
-
-visual issues and layout problems — nice-to-have
-
-`ReaderView.kt:149,202,227-235` applies the reader's density override
-(`fontScale * textSize.zoom`) to the whole article subtree including the
-app's own "Show the page" button and scroll control, so reader chrome inflates
-with the reading size (at 150% the label dwarfs its 48dp target).
-
-Suggested fix: move `ShowPageBar` and the scroll control outside the
-`CompositionLocalProvider`. Effort: an hour or two.
-
 ### Smooth the bottom-bar hide/show viewport change
 
 usability: fast, convenient, clear — nice-to-have
@@ -1928,17 +1887,6 @@ October 2026); only the abruptness is open, not the behavior.
 
 Suggested fix: animate the inset change if the owner wants it smoother; do
 not change the freed-space requirement. Effort: about a day.
-
-### Add a haptic tick at the tab-swipe threshold
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-The bottom-bar tab swipe shows a directional line filling toward its 56dp
-threshold; one light haptic tick as it fills would confirm the pending switch
-without looking.
-
-Suggested fix: vibrate once when the gesture crosses the threshold, respecting
-the system haptic setting. Effort: an hour.
 
 ### Offer Save to Karakeep on the opened-in-background notice
 
@@ -1987,17 +1935,6 @@ back-and-forth browsing pays two taps per forward.
 Suggested fix: long-press Back for Forward (the bar already teaches
 long-press on Recent) with a haptic tick, keeping Forward in More as the
 visible route. Effort: hours.
-
-### Add a haptic tick at the reload-pull threshold
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-Sibling of the tab-swipe tick above: one light tick when the pull-to-reload
-gesture crosses its threshold would confirm the pending reload without
-looking.
-
-Suggested fix: vibrate once on threshold crossing in the pull tracking,
-respecting the system haptic setting. Effort: an hour.
 
 ### Show the report id in the preview
 
@@ -2079,17 +2016,6 @@ a raised surface.
 Suggested fix: lift it to a tone that stays above the surface. Effort: under
 an hour.
 
-### Add a reading-progress bar to Reader view
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-`ReaderView.kt` tracks the article's scroll position for the scroll edge
-button but shows no progress. A thin bar that fills as the user moves through
-the article gives a sense of progress and a quick way back to the top.
-
-Suggested fix: derive it from the existing scroll state. Effort: under an
-hour.
-
 ### Add a "jump back in" card to Home
 
 novel, delightful, or quirky ideas worth trying — nice-to-have
@@ -2099,17 +2025,6 @@ reopen would make the new-tab page more useful without a busy dashboard.
 
 Suggested fix: read the existing Recent projection. Effort: about half a
 day.
-
-### Request the find bar's focus after the field is placed
-
-usability: fast, convenient, clear — nice-to-have
-
-`FindBar.kt:70` requests focus in `LaunchedEffect(Unit)`, which can run before
-the `OutlinedTextField` is attached. The find field can then open without
-focus and the user must tap it.
-
-Suggested fix: request focus from a `LaunchedEffect` keyed on the field's
-placement, or use `Modifier.onPlaced`. Effort: under an hour.
 
 ### Answer HTTP/0.9 with a valid status line on Python 3.12
 
@@ -2373,3 +2288,69 @@ baking anything into the square source artwork.
 
 Suggested fix: try one small treatment at a time, respect reduced motion and
 keep the page central. Effort: about half a day per treatment.
+
+### Show Recent's first load
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 (codex review))
+
+`RecentSheet.kt` renders nothing below the filter while the first `recent()`
+answer is null. A sheet opened immediately after process start can look empty
+for a moment. The Karakeep and Nogon panels already show a progress line while
+their first answer waits; the local list should do the same.
+
+Suggested fix: show a thin progress line while `rows == null`, keeping the
+title, chips and filter in place. Effort: under an hour.
+
+### Offer a Reader type-face choice
+
+missing features — nice-to-have (1 December 2026 (codex review))
+
+Reader view hard-codes the system serif for the article (`ReaderType`). Serif
+is a good default, but a sans and a monospace option would make Reader feel
+personal without bundling fonts. The existing text-size control stays.
+
+Suggested fix: add a local Reader type-face setting (serif/sans/mono) that
+reuses system families, and test long articles, RTL and large type. Effort:
+about half a day.
+
+### Make the address chip a small command menu
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 (codex review))
+
+The address chip's long-press only copies the address. It is the natural
+command center for the page: Copy, Share, Page info and Pin to Home would be
+one gesture away without adding bar clutter.
+
+Suggested fix: add a long-press menu to `AddressChip`, routing through the
+existing share, page-info and Home-pin paths; keep the tap as Edit. Effort:
+about half a day.
+
+### Build one reading-first visual system
+
+aesthetics and theming — nice-to-have (1 December 2026 (codex review))
+
+The palette and type are coherent, but the surfaces are not yet a system:
+Home uses 24dp gutters, Recent 16dp, Settings 24dp, the address editor 4/8dp,
+and Material's default sheet corners differ from the design reference's 23dp.
+A single sheet spacing/surface rule, a restrained type hierarchy (serif
+wordmark, tabular figures for times and counts, quieter meta text) and a
+shared tint family for chips, pressed rows and tiles would make the app feel
+designed rather than defaulted.
+
+Suggested fix: define the rule in the design reference, then align one surface
+at a time (sheet container, suggestion panel, find bar, reader top bar) with
+synthetic light/dark, 320dp and 200%-type checks. Keep touch targets and
+TalkBack semantics. Effort: about half a day per surface.
+
+### Turn the reader scroll button into a progress ring
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 (codex review))
+
+The reader already has a scroll-edge button and (in open PRs) a progress bar.
+Drawing the article's progress as a ring around that button would turn a
+utility control into a quiet reading instrument and remove the need for a
+separate bar.
+
+Suggested fix: derive the ring from the same lazy-list state, keep the
+existing top bar as an option, and verify reduced-motion and contrast. Effort:
+about half a day.
