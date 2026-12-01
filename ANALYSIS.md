@@ -4,7 +4,16 @@ Consolidated on 7 November 2026 from the existing backlog and the sol-1,
 mistral-2, sol-2 and devin-2 source reviews. Completed work and findings
 implemented in open PRs are omitted. Open PRs are not claims about behavior on
 main. Remaining inherited candidates are
-identified as such where their current impact still needs reproduction. The
+identified as such where their current impact still needs reproduction.
+
+A 1 December 2026 review of `origin/main` at `0efc9f61` read the app, core,
+engine and native sources and confirmed the backlog below. Its new entries are
+marked "1 December 2026". Four small fixes are open PRs and are listed under
+"Implemented in open PRs"; per the rule above they are omitted from the open
+sections. The review found no new verified reproduction for the blocking and
+important engine items, and did not disturb them.
+
+The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
 its remaining nice-to-have findings are folded into the sections below. The
@@ -138,6 +147,23 @@ backpressure, #220 a rate cap on page-opened windows, #231 remembered screen
 callbacks, #288 a process-wide PDFium inflation cache, #303 a logical focus
 clock, #313 an upload pick bound). The focus-order entry below still carries
 what #303 set out to do.
+
+## Implemented in open PRs
+
+Open PRs from the 1 December 2026 review. Each is a small, JVM-tested fix;
+none is merged yet, so none is a claim about main.
+
+- #382 `kkm/address-policy`: a port above 65535 is a malformed address rather
+  than an opened page the engine refuses, and every whitespace character in a
+  known-scheme address is percent-encoded. Tests: `AddressPolicyTest`.
+- #383 `kkm/report-address`: `ReportAddress.siteAndPath` drops a bare host's
+  trailing slash so both spellings trim alike. Tests: `ReportAddressTest`.
+- #384 `kkm/upload-staging-name`: a provider that throws from the name query
+  but serves the stream still stages, under the fallback name. Tests:
+  `UploadStagingIoTest`.
+- #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
+  instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
+  `FormattingTest`.
 
 ## Still open
 
@@ -590,19 +616,6 @@ Retry, Discard and expiry release the budget. Cover failed-body expiry and
 warning recovery without another capture, without silently discarding explicit
 saves or reopening the fixed replacement bug. Effort: about half a day after
 the policy is chosen.
-
-### Normalize a report address's trailing slash
-
-bugs — nice-to-have
-
-`ReportAddress.siteAndPath` trims to the site and path but keeps a trailing
-slash on the bare host: `https://example.org/` and `https://example.org` trim
-to different strings, and a scheme-less `example.org/` keeps its slash. The
-service treats both as the same site, so the preview can show a different
-address than the user gets by restoring the full address.
-
-Suggested fix: drop a trailing slash on the bare host (or document the choice)
-and add a `ReportAddressTest` case. Effort: under an hour.
 
 ### Define a total deadline for integration HTTP attempts
 
@@ -1491,19 +1504,6 @@ non-local suffix lookalikes, resolved addresses and redirect hops. Do not
 broaden unrelated pages' access to device/link-local targets. Effort: a few
 hours plus policy/network tests.
 
-### Use a neutral monogram for hostless documents
-
-visual issues and layout problems — nice-to-have
-
-Concurrent Devin-1 review: `ui/Formatting.kt::monogram` falls through to
-`displayHost`'s scheme-derived labels. Every `data:` document therefore shows
-D, with similar uniform scheme letters for other hostless pages. These tiles
-can look more like site identity than a neutral document marker.
-
-Suggested fix: use a neutral glyph for hostless pages while retaining the
-safe scheme-only address label. Never derive a fake host from arbitrary data
-or about-page text. Effort: a few hours with formatting/UI tests.
-
 ### Avoid a brief engine-start overlay flash on restored pages
 
 visual issues and layout problems — nice-to-have
@@ -1561,33 +1561,6 @@ Suggested fix: retain the unsaved draft in a scoped, memory-only holder across
 rotation, clearing it on dismissal and process death. Do not re-display stored
 credentials or put the draft into a saved-state Bundle. Verify rotation,
 dismissal and process-loss behavior. Effort: about half a day.
-
-### Reject out-of-range ports in the address policy
-
-bugs — nice-to-have
-
-`AddressPolicy.kt:71` accepts any 1–5 digit port (`example.org:99999` classifies
-as Navigate), but the WHATWG parser then rejects the port, so the user only gets
-the generic "address not opened" snackbar instead of a local "malformed
-address" message.
-
-Suggested fix: treat ports above 65535 as `MALFORMED_ADDRESS` in
-`AddressPolicy`. Effort: small plus a unit test.
-
-### Fix the address policy's space handling
-
-bugs — nice-to-have
-
-`AddressPolicy.kt:97-99` documents that a known-scheme address navigates "as
-typed", but `AddressPolicy.kt:108` encodes only literal spaces as `%20`. Tabs
-and other whitespace inside a pasted `https:` link are left in place; the
-authority check accepts them and the engine may refuse the address, showing
-"address not opened" for a link that looked valid.
-
-Suggested fix: replace every whitespace character with `%20` (the existing
-`WHITESPACE` regex), or reject the address as malformed, and correct the doc
-comment to match. Add a policy test for a tab inside a pasted link. Effort:
-trivial.
 
 ### Offer copying the article's address from Reader view
 
@@ -2320,21 +2293,6 @@ Suggested fix: name the address that was checked next to the answer, or
 check the drafts without storing them. The second changes what Check means
 and needs the owner's decision. Effort: under an hour for the first.
 
-### Stage an upload whose provider cannot name it
-
-bugs — nice-to-have
-
-`UploadStaging.copy` asks the provider for the file's display name before
-anything else, without a guard. A provider that throws from `query` but
-serves the stream fails the whole pick as unreadable. The size query right
-after it already treats a throwing provider as "unknown", and a missing name
-already falls back to `upload`.
-
-Suggested fix: catch in `displayName` as `reportedSize` does.
-`aProviderFailureIsRedactedAndDoesNotDeleteAnEarlierPick` uses such a
-provider for its failure and needs one that fails on `openFile` instead.
-Effort: under an hour.
-
 ### Keep the fragment of an address named to site-check
 
 general issues — nice-to-have
@@ -2349,3 +2307,70 @@ state that was never loaded. A named `file:` address keeps its fragment.
 Suggested fix: keep the normalized address as the store key and load the
 address as written, or refuse a named address with a fragment and say why.
 Test next to `test_named_urls_and_local_files`. Effort: about an hour.
+
+### Keep the Save button's status across a navigation
+
+bugs — nice-to-have (needs a Compose/device observation, 1 December 2026)
+
+`BrowserScreen` collects `graph.integrations.saveStatus(url)` with
+`remember(tab?.url)` and `collectAsStateWithLifecycle(PageSaveStatus(null,
+Unsaved))`. The comment says the bar keeps the last status until the new
+page's arrives, but a new flow resets the state to `Unsaved`, so the button
+can briefly read "Save" on a page that is already saved. The same pattern
+feeds the Hister "sent" check.
+
+Suggested fix: confirm the frame on a device, then keep the previous value
+across the flow change or suppress the initial `Unsaved` for a new address.
+Effort: about half a day with a Compose test.
+
+### Write the retention anchor only when it changes
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026)
+
+`RetentionClock.now()` writes its anchor to SharedPreferences on every call.
+`runMaintenance()` runs at every process start and whenever the unused-tabs
+setting changes, so each is an `apply()` on the caller's thread. The value
+rarely changes.
+
+Suggested fix: write only when the trusted time or boot changes, or throttle
+to the maintenance cadence. Effort: about half an hour.
+
+### Decide how shared text treats Unicode whitespace
+
+general issues — nice-to-have (1 December 2026)
+
+`IncomingIntents.oneLine` collapses ASCII whitespace but keeps other Unicode
+whitespace as content, while `AddressPolicy.WHITESPACE` treats Unicode spaces
+as separators. A shared link with a non-breaking space can therefore reach the
+editor as content. The current behavior is deliberate ("as in the old
+trim-and-replace"), so this needs a decision, not a silent change.
+
+Suggested fix: pick one rule for both paths, document it, and test a share
+with U+00A0. Effort: about half an hour.
+
+### Note the MediaNetworkTest loopback dependency
+
+general issues — nice-to-have (1 December 2026)
+
+`MediaNetworkTest.aNameWithAClosedAndAnOpenAddressReachesTheOpenOne` binds
+`127.0.0.2`. On a stock macOS host that address is not assigned to `lo0`, so
+the test fails with `BindException: Can't assign requested address` before it
+tests anything. A temporary `sudo ifconfig lo0 alias 127.0.0.2` makes it pass.
+This is an environment prerequisite, not a product defect, but it is not
+recorded anywhere and a clean host sees a red suite.
+
+Suggested fix: document the loopback alias in BUILDING.md, or have the test
+skip with a clear message when the address cannot be bound. Effort: under an
+hour.
+
+### Use the icon's fold as a quiet motif
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026)
+
+The launcher artwork is an ivory folded C. A faint fold could recur as a
+folded card corner on Home tiles, a loading shimmer while the engine starts,
+or a page-turn cue in Reader, giving the app a distinctive detail without
+baking anything into the square source artwork.
+
+Suggested fix: try one small treatment at a time, respect reduced motion and
+keep the page central. Effort: about half a day per treatment.
