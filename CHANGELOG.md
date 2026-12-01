@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Reader view has a Copy link action beside Show the page, and its own bar
+  keeps the window's text size instead of growing with the reading zoom.
 - Menu › Download video saves a video as an MP4 in Downloads without
   leaving the page. The media list also has a download button beside each
   video. Finite HLS streams include their separate audio; keep Combray
