@@ -22,6 +22,7 @@
     <string name="reader_loading">Preparing reader view…</string>
     <string name="reader_unavailable">Reader view found no article on this page.</string>
     <string name="reader_truncated">The article continues on the page: reader view shows only its first part.</string>
+    <string name="reader_progress">Reading progress</string>
     <string name="action_report_site">Report this site</string>
     <string name="action_text_size">Text size</string>
     <string name="text_size_smaller">Smaller text</string>

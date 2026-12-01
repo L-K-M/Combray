@@ -26,12 +26,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -146,11 +149,13 @@ fun ReaderView(
                 // More › Text size scales the article's type too, on top of the system font size:
                 // one text control (proposed default, 22 October 2026).
                 val density = LocalDensity.current
+                // Chrome keeps the system scale; only the article subtree zooms.
+                val chromeDensity = density
                 CompositionLocalProvider(
                     LocalLayoutDirection provides direction,
                     LocalDensity provides Density(density.density, density.fontScale * textSize.zoom),
                 ) {
-                    ArticleText(state.article, onOpenLink, onClose, scrollButtonPadding, onScroll)
+                    ArticleText(state.article, chromeDensity, onOpenLink, onClose, scrollButtonPadding, onScroll)
                 }
             }
         }
@@ -160,6 +165,7 @@ fun ReaderView(
 @Composable
 private fun ArticleText(
     article: Article,
+    chromeDensity: Density,
     onOpenLink: (String) -> Unit,
     onClose: () -> Unit,
     scrollButtonPadding: PaddingValues,
@@ -167,6 +173,14 @@ private fun ArticleText(
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val progressDescription = stringResource(R.string.reader_progress)
+    // Item-based progress is a quiet position cue, not a claim about the page's length.
+    val progress = remember {
+        derivedStateOf {
+            val total = list.layoutInfo.totalItemsCount
+            if (total <= 1) 0f else list.firstVisibleItemIndex.toFloat() / (total - 1)
+        }
+    }
     var edge by remember(article) { mutableStateOf<ScrollEdge?>(null) }
     var scrollActivity by remember(article) { mutableIntStateOf(0) }
     val latestOnScroll by rememberUpdatedState(onScroll)
@@ -198,6 +212,16 @@ private fun ArticleText(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // Chrome, not article text: it keeps the system scale and does not take selection.
+        CompositionLocalProvider(LocalDensity provides chromeDensity) {
+            LinearProgressIndicator(
+                progress = { progress.value },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .semantics { contentDescription = progressDescription },
+            )
+        }
         // Selectable, so a passage can be copied; links stay tappable inside the selection.
         SelectionContainer {
             LazyColumn(
