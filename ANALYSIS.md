@@ -2886,3 +2886,17 @@ general issues — nice-to-have (1 December 2026, opus review)
 - Test note: Robolectric's default (legacy) graphics mode measures text with
   stand-in metrics, so an overflow or ellipsis test passes or fails for the
   wrong reason; `RecentRowDetailsTest` uses `@GraphicsMode(NATIVE)`.
+
+### Allow the syntactically valid port zero
+
+bugs — nice-to-have (1 December 2026)
+
+The merged port-range validation (`AddressPolicy.validPort`) accepts only
+`1..65535`, so `http://localhost:0/` and `example.org:0` are classified as
+malformed. The WHATWG URL parser accepts port `0`; only a port above 65535 is a
+validation error. A syntactically valid address is therefore refused locally
+instead of being passed to the engine.
+
+Suggested fix: accept `0..65535` in `validPort`, move the port-zero cases out of
+`impossiblePortsAreRejectedInsteadOfOfferedForNavigation`, and add a test that
+`example.org:0` navigates. Effort: under an hour.
