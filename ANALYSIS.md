@@ -17,8 +17,8 @@ A second concurrent review at the same base confirmed the backlog and added the
 entries marked "1 December 2026 (second review)" below. Its four small PRs are
 also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
-(#393), a Reader progress line (#397) and Settings write failures (#403). #379
-All four merged, as `73f3b77f`, `b5b6f756`, `ca856dd0` and `0126502e`.
+(#393), a Reader progress line (#397) and Settings write failures (#403). All
+four merged, as `73f3b77f`, `b5b6f756`, `ca856dd0` and `0126502e`.
 
 A further concurrent review at the same base read the app, core, engine and
 native sources. Its new entries are marked "1 December 2026 (third review)";
