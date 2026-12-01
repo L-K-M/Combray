@@ -206,6 +206,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The Undo snackbar after closing a tab names the page when it has a usable
+  title, bounded to one line; untitled tabs keep the short message.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 

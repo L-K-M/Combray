@@ -110,9 +110,9 @@ private val BIDI_CONTROLS = Regex("[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-
 private const val MAX_SHARE_TITLE = 200
 
 /** At most [MAX_SHARE_TITLE] characters plus an ellipsis, never splitting a surrogate pair. */
-private fun capped(title: String): String {
-    if (title.length <= MAX_SHARE_TITLE) return title
-    return title.substring(0, cutAt(title, MAX_SHARE_TITLE)).trimEnd() + "\u2026"
+private fun capped(title: String, max: Int = MAX_SHARE_TITLE): String {
+    if (title.length <= max) return title
+    return title.substring(0, cutAt(title, max)).trimEnd() + "\u2026"
 }
 
 /** Where to cut [text] to at most [max] chars without splitting a surrogate pair. */
@@ -125,6 +125,19 @@ private fun cutAt(text: String, max: Int): Int = when {
 /** What a share carries: the title as the first line (when there is one), then the address. */
 fun shareText(url: String, title: String?): String =
     listOfNotNull(shareTitle(title), url).joinToString("\n")
+
+/**
+ * The closed tab's name for the Undo snackbar: one line, no bidi overrides, at most
+ * [MAX_CLOSED_TAB_CHARS] characters plus an ellipsis, or null when it has nothing usable. A page
+ * chooses its title, so it is bounded before it is shown as the app's own confirmation.
+ */
+internal fun closedTabTitle(title: String?): String? =
+    title?.replace(BIDI_CONTROLS, "")?.replace(TITLE_WHITESPACE, " ")?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { capped(it, MAX_CLOSED_TAB_CHARS) }
+
+/** Long enough to name an article, short enough to keep an Undo snackbar on one line. */
+private const val MAX_CLOSED_TAB_CHARS = 120
+
 /** The letter on a Recent row's site tile: the host's first letter or digit, upper case. */
 internal fun monogram(url: String?): String {
     if (url == null) return NEW_TAB_MONOGRAM
