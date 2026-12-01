@@ -18,7 +18,7 @@ entries marked "1 December 2026 (second review)" below. Its four small PRs are
 also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
 (#393), a Reader progress line (#397) and Settings write failures (#403). #379
-merged as `73f3b77f`; the other three remain open.
+merged as `73f3b77f` and #393 as `b5b6f756`; #397 and #403 remain open.
 
 A further concurrent review at the same base read the app, core, engine and
 native sources. Its new entries are marked "1 December 2026 (third review)";
@@ -215,9 +215,6 @@ none is merged yet, so none is a claim about main.
 - #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
   instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
   `FormattingTest`.
-- #393 `perf/recent-filter-off-main`: Recent's filter runs on
-  `Dispatchers.Default` and `BrowserCoordinator.recent()` moves its combine and
-  sort off the main thread. Tests: `:app:testDebugUnitTest`.
 - #397 `ui/reader-reading-progress`: a thin Reader progress line derived from
   the first visible item, read in the indicator's draw phase. Tests:
   `ReaderProgressTest`.
@@ -850,7 +847,7 @@ performance problems, stuttering, and jank — nice-to-have
 
 Recent can re-sort after flow emissions; search now correctly covers retained
 history and caps after filtering. `BrowserCoordinator.recent()` combined and
-sorted up to 5,000 rows in the collector's context; open PR #393 moves that
+sorted up to 5,000 rows in the collector's context; merged #393 moves that
 transform to `Dispatchers.Default`. Home's top-sites flow parses,
 sensitivity-checks and groups every retained visit on each emission and each
 cutoff tick, then caps the tiles at six. Address suggestions rank parsed hosts,
