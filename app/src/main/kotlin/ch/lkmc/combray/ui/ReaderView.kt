@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,6 +177,13 @@ private fun ArticleText(
     // annotations, and a fresh lambda identity from the screen would invalidate every visible
     // block on each recomposition.
     val openLink = remember { { url: String -> latestOnOpenLink.value(url) } }
+    // The progress line follows the first visible item. snapshotFlow keeps the per-item
+    // change from recomposing the article; the indicator reads the state while it draws.
+    val progress = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(list) {
+        snapshotFlow { readerProgress(list.firstVisibleItemIndex, list.layoutInfo.totalItemsCount) }
+            .collect { progress.floatValue = it }
+    }
     LaunchedEffect(list, article) {
         var previous = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
         var previousViewport = list.layoutInfo.viewportSize
@@ -198,6 +207,12 @@ private fun ArticleText(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // A thin reading-progress line at the top of the article. It reads its state in the
+        // draw phase, so scrolling redraws the line without recomposing the article.
+        LinearProgressIndicator(
+            progress = { progress.floatValue },
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+        )
         // Selectable, so a passage can be copied; links stay tappable inside the selection.
         SelectionContainer {
             LazyColumn(
@@ -228,6 +243,15 @@ private fun ArticleText(
         }
     }
 }
+
+/**
+ * The article's coarse reading progress, 0..1, from the first visible item. Items, not
+ * pixels: scrolling within a paragraph does not move the line, and a long article still gets
+ * a stable position. A one-item article has nowhere to go.
+ */
+internal fun readerProgress(firstVisibleItemIndex: Int, totalItemsCount: Int): Float =
+    if (totalItemsCount <= 1) 0f
+    else (firstVisibleItemIndex.toFloat() / (totalItemsCount - 1)).coerceIn(0f, 1f)
 
 /** A visible way back to the page at the top of the article, besides Back and More › Leave reader view. */
 @Composable

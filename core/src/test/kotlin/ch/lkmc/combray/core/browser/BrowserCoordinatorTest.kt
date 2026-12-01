@@ -3555,6 +3555,24 @@ class BrowserCoordinatorTest {
     }
 
     @Test
+    fun aLateRefusalOfAnEarlierAddressDoesNotClaimTheNewPageFailed() {
+        ready()
+        browser.openUrl("https://a.test/", Placement.CURRENT_TAB); idle()
+        commit(1, 10, "https://a.test/")
+        loaded(1, 10)
+
+        browser.openUrl("https://b.test/", Placement.CURRENT_TAB); idle()
+        val earlier = engine.navigated.last().second
+        browser.openUrl("https://c.test/", Placement.CURRENT_TAB); idle()
+        engine.emit(EngineEvent.EngineError("not a URL Servo loads", 1, earlier))
+        idle()
+
+        // The user is waiting on c.test; a refusal of a.test is stale and says nothing.
+        assertNull(state().notice)
+        assertTrue(state().activeTab!!.loading)
+    }
+
+    @Test
     fun goingBackToACachedDocumentDoesNotMarkTheTabAsLoading() {
         ready()
         browser.openUrl("https://a.test/", Placement.CURRENT_TAB); idle()

@@ -298,6 +298,42 @@ class AddressPolicyTest {
     }
 
     @Test
+    fun impossiblePortsAreRejectedInsteadOfOfferedForNavigation() {
+        val invalid = listOf(
+            "https://example.org:0/",
+            "http://example.org:65536/",
+            "https://example.org:99999/",
+            "https://example.org:123456/",
+            "http://localhost:0/",
+            "http://[::1]:65536/",
+            "example.org:0",
+            "localhost:65536",
+            "keep.lan:99999/path",
+            "[::1]:65536/",
+        )
+        for (input in invalid) {
+            assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), primary(input))
+            assertNull(input, AddressPolicy.interpret(input).alternative)
+        }
+    }
+
+    @Test
+    fun validPortBoundariesAndIpv6PortsStillNavigate() {
+        for (input in listOf(
+            "https://example.org:1/",
+            "https://example.org:65535/",
+            "https://example.org:/",
+            "http://localhost:8080/",
+            "https://[::1]:8443/path",
+            "example.org:1",
+            "localhost:65535",
+            "[::1]:443/path",
+        )) {
+            assertTrue(input, primary(input) is AddressDecision.Navigate)
+        }
+    }
+
+    @Test
     fun credentialsAreRemovedFromWebAddressesAndNothingElseChanges() {
         assertEquals("http://localhost:8766/auth.html", HostNames.withoutCredentials("http://ada:lovelace@localhost:8766/auth.html"))
         assertEquals("https://example.org/", HostNames.withoutCredentials("https://ada@example.org/"))

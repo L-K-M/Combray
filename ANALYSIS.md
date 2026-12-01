@@ -4,7 +4,67 @@ Consolidated on 7 November 2026 from the existing backlog and the sol-1,
 mistral-2, sol-2 and devin-2 source reviews. Completed work and findings
 implemented in open PRs are omitted. Open PRs are not claims about behavior on
 main. Remaining inherited candidates are
-identified as such where their current impact still needs reproduction. The
+identified as such where their current impact still needs reproduction.
+
+A 1 December 2026 review of `origin/main` at `0efc9f61` read the app, core,
+engine and native sources and confirmed the backlog below. Its new entries are
+marked "1 December 2026". Four small fixes are open PRs and are listed under
+"Implemented in open PRs"; per the rule above they are omitted from the open
+sections. The review found no new verified reproduction for the blocking and
+important engine items, and did not disturb them.
+
+A second concurrent review at the same base confirmed the backlog and added the
+entries marked "1 December 2026 (second review)" below. Its four small PRs are
+also listed under "Implemented in open PRs" and are omitted from the open
+sections: a stale engine refusal notice (#379), Recent's main-thread filter
+(#393), a Reader progress line (#397) and Settings write failures (#403). All
+four merged, as `73f3b77f`, `b5b6f756`, `ca856dd0` and `0126502e`.
+
+A further concurrent review at the same base read the app, core, engine and
+native sources. Its new entries are marked "1 December 2026 (third review)";
+its two small PRs (#389 and #409) are listed under "Implemented in open PRs".
+It checked and dismissed two candidate findings, recorded at the end of the
+Nice-to-have section, and corrected two stale statements in existing entries.
+
+The app renamed Hister to Nogon on 25 November 2026; older entries below use the
+service's former name.
+
+A third concurrent review at the same base (the `codex` pass) confirmed the
+backlog and added the entries marked "1 December 2026 (codex review)" below.
+Its seven small PRs are listed under "Implemented in open PRs" and are omitted
+from the open sections: Reader chrome scale and copy-link (#386), Home's first
+paint and empty state (#392), the splash tile (#394), gesture-threshold
+haptics (#396), find-field focus (#401), a Reader progress bar (#404) and
+Recent/Home projection work (#408). It found no new verified reproduction for
+the blocking and important engine items and did not disturb them.
+
+A parallel review at the same base produced PRs #371 (address-port validation)
+and #373 (remote-search recovery actions), both merged, and PRs #376
+(document-scoped external-link activation) and #387 (unexpected remote-read
+recovery), listed under "Implemented in open PRs". Their implemented findings
+are omitted from the open sections. A Home first-frame layout hypothesis was
+dropped after its regression passed against unchanged main. LongCat and
+DeepSeek helper reviews stalled without findings; no helper output was used as
+evidence.
+
+A further independent pass at the same base added the entries marked
+"1 December 2026 (independent pass)" below. Its PRs were a Reader contents
+outline (#372), still listed under "Implemented in open PRs", and an Undo close
+snackbar that names the page (#377), merged. A third PR (#374) made the same
+`HomeLinks.state` change as #408 and was closed as a duplicate.
+
+A further concurrent review at the same base read the Compose UI, core, engine
+and native sources and added the entries marked "1 December 2026 (fourth
+review)" below. Its PRs are listed under "Implemented in open PRs": an outbox
+claim wakeup and handler-cancellation mapping (#378), an upload name query
+guard (#381), the dark container and splash tile (#388), a report address
+trailing slash (#391), secret-store write robustness (#398) and Reader chrome
+with a copy-link action (#407). #381, #388, #391 and #407 overlap #384, #394,
+#383 and #386, so whichever lands first supersedes the other. Its three
+LongCat helper audits stalled without findings; no helper output is used as
+evidence below.
+
+The
 7 November 2026 mistral-2 review's blocking/important findings are open PRs
 (#204, #207, #213, #220, #225, #226, #231) and are omitted per the rule above;
 its remaining nice-to-have findings are folded into the sections below. The
@@ -138,6 +198,76 @@ backpressure, #220 a rate cap on page-opened windows, #231 remembered screen
 callbacks, #288 a process-wide PDFium inflation cache, #303 a logical focus
 clock, #313 an upload pick bound). The focus-order entry below still carries
 what #303 set out to do.
+
+## Implemented in open PRs
+
+Open PRs from the 1 December 2026 review. Each is a small, JVM-tested fix;
+none is merged yet, so none is a claim about main.
+
+- #382 `kkm/address-policy`: every whitespace character in a known-scheme
+  address is percent-encoded. Port-range validation is covered by merged
+  #371. Tests: `AddressPolicyTest`.
+- #383 `kkm/report-address`: `ReportAddress.siteAndPath` drops a bare host's
+  trailing slash so both spellings trim alike. Tests: `ReportAddressTest`.
+- #384 `kkm/upload-staging-name`: a provider that throws from the name query
+  but serves the stream still stages, under the fallback name. Tests:
+  `UploadStagingIoTest`.
+- #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
+  instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
+  `FormattingTest`.
+- #386 `codex/reader-chrome`: the reader's text-size zoom applies only to the
+  article subtree, so the show-page bar and scroll button keep the system
+  scale; a copy-link action joins Show the page through the sensitive
+  clipboard path. Tests: `ReaderChromeTest`.
+- #392 `codex/home-first-paint`: Home paints its wordmark, heading and dock
+  before the links flow answers, and an empty Quick links section explains
+  itself. Tests: `HomeEmptyTest`.
+- #394 `codex/splash-pine`: the launch window uses the icon's pine background
+  so the ivory mark reads in light and dark schemes.
+- #396 `codex/gesture-haptics`: one Confirm haptic at the tab-swipe and
+  pull-to-reload thresholds, once per crossing. Tests: `BottomBarSwipeTest`,
+  `ReloadPullIndicatorTest`.
+- #401 `codex/find-focus`: the find field requests focus from `onPlaced` and
+  again when the IME hides while the bar is open. Tests: `FindBarFocusTest`.
+- #404 `codex/reader-progress`: a thin Reader progress bar derived from the
+  lazy-list state and read in the draw phase. Tests: `ReaderProgressTest`.
+- #408 `codex/projection-off-main`: Recent's filter ranks on
+  `Dispatchers.Default` and `HomeLinks.state` takes only the automatic tiles
+  the row still needs. Tests: `HomeLinksTest`, Recent tests.
+- #376 `fix/document-scoped-activation`: external-link activation must belong
+  to the current document, so a replacement page cannot inherit an older tap.
+  Tests: `activation::tests::an_activation_cannot_cross_a_document_replacement`.
+- #387 `fix/search-read-failures`: an unexpected Nogon or Karakeep read
+  exception becomes a safe unreachable state, stops progress and lets the next
+  query recover. Tests: `SearchPanelReadFailureTest`.
+- #372 `codex/reader-contents-20261201`: Reader view gains a Contents action and
+  sheet when the article has headings; rows carry heading semantics, cap visual
+  indentation and jump to the heading's list position. Tests:
+  `ReaderContentsTest`.
+- #377 `codex/undo-close-title`: the Undo close snackbar names a usable closed-tab
+  title, bounded to one line with bidi controls dropped. Tests: `FormattingTest`.
+- #378 `codex/outbox-claim-wakeup`: the outbox books the claim's lease
+  deadline at claim time, and a handler that cancels itself fails its job
+  instead of being retried to the attempt limit. Tests: `OutboxTest`.
+- #381 `codex/upload-name-guard`: a provider that throws from the name query
+  but serves the stream still stages under the fallback name. Tests:
+  `UploadStagingCleanupTest`. Overlaps #384.
+- #388 `codex/theme-depth-and-splash`: the dark lowest container sits above
+  the charcoal surface, and the splash uses the icon's pine tile. Tests:
+  `ThemeContrastTest`. The splash half overlaps #394.
+- #391 `codex/report-address-slash`: `ReportAddress.siteAndPath` drops a bare
+  host's trailing slash. Tests: `ReportAddressTest`. Overlaps #383.
+- #398 `codex/secret-store-robustness`: credential writes use a unique
+  temporary name, clean up on failure and clear stale temporaries at startup.
+  Tests: `ConcurrentSecretStoreTest`.
+- #407 `codex/reader-chrome-and-copy`: the Reader bar keeps the window density
+  and offers Copy link. Tests: `ReaderChromeTest`. Overlaps #386.
+- #389 `codex/fix-page-opened-home`: a page-opened window with a renderer but
+  no committed address keeps the browsing bar instead of the Home dock. Tests:
+  `BottomBarSwipeTest`.
+- #409 `codex/fix-recents-relaunch`: `MainActivity.onNewIntent` filters
+  `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, so a Recents relaunch does not re-open
+  the task's original link, share or shortcut. Tests: `HistoryRelaunchTest`.
 
 ## Still open
 
@@ -438,25 +568,6 @@ personal history to validate this. Establish actual service versions, path
 prefixes, TLS/network reachability and intended Hister user scope. Effort:
 several days once device/configuration access is available.
 
-### Tie external-app link activation to its document
-
-bugs — important
-
-`native/src/engine.rs:1510-1519` (`take_activation`, call site `:2258`)
-discards the document its activation was recorded for, while the sibling
-pop-up path (`take_document_activation`, `:1525-1531`) requires it "as
-browsers tie activation to the document". A tapped link whose destination
-then navigates on to `mailto:`, `tel:` or `intent:` (script or meta refresh)
-can hand the link to another app with no tap on the new document;
-`page_navigation`'s Allow branch never consumes the activation, so a stale
-tap survives into the next document.
-
-Suggested fix: require the recorded activation's document to be the view's
-current document in `take_activation`, mirroring `take_document_activation`,
-and cover link-then-redirect and link-then-refresh to external schemes in the
-delegate's own tests where possible. Effort: minutes of code plus the native
-build and device verification this session could not run.
-
 ### Bound unanswered sign-in controls
 
 bugs — important
@@ -544,14 +655,27 @@ Suggested fix: write `maxOf(old, now - 1)` and add a deterministic tiebreaker
 (id) to the ordering queries. Test two same-millisecond focus changes.
 Effort: about half a day.
 
+### A pending Stop is discarded by the next navigation
+
+bugs — nice-to-have (1 December 2026 second review)
+
+`BrowserCoordinator.awaitCommit` sets `view.pendingStop = null` at the start of
+every awaited navigation. A Stop tapped while a load is in flight, then
+followed by a navigation, loses its `PendingStop`; the engine's
+`LoadingStopped` answer then matches nothing in `onLoadingStopped`, so the
+view's `loading` flag is not cleared by that answer. The next commit normally
+repairs it. Low user impact; the merged refusal-freshness work (#379) does not
+touch this state.
+
 ### Report oversized HTTP responses explicitly
 
 general issues — nice-to-have
 
-`core/integration/HttpTransport.kt:87–99` reads one byte beyond the response
-cap but returns only the prefix, expecting a parser to reject truncation.
-A valid JSON prefix plus a large suffix can instead appear valid, and normal
-oversized responses lose their useful size-failure diagnosis.
+`core/integration/HttpTransport.kt`'s `readBounded` keeps the first
+`maxResponseBytes` of a larger response and returns the prefix, expecting a
+parser to reject truncation. A valid JSON prefix plus a large suffix can
+instead appear valid, and normal oversized responses lose their useful
+size-failure diagnosis.
 
 Suggested fix: return an explicit bounded-response failure/category and map
 it consistently in the clients. Preserve memory limits and redirect/credential
@@ -590,19 +714,6 @@ Retry, Discard and expiry release the budget. Cover failed-body expiry and
 warning recovery without another capture, without silently discarding explicit
 saves or reopening the fixed replacement bug. Effort: about half a day after
 the policy is chosen.
-
-### Normalize a report address's trailing slash
-
-bugs — nice-to-have
-
-`ReportAddress.siteAndPath` trims to the site and path but keeps a trailing
-slash on the bare host: `https://example.org/` and `https://example.org` trim
-to different strings, and a scheme-less `example.org/` keeps its slash. The
-service treats both as the same site, so the preview can show a different
-address than the user gets by restoring the full address.
-
-Suggested fix: drop a trailing slash on the bare host (or document the choice)
-and add a `ReportAddressTest` case. Effort: under an hour.
 
 ### Define a total deadline for integration HTTP attempts
 
@@ -729,11 +840,9 @@ Effort: about one hour.
 performance problems, stuttering, and jank — nice-to-have
 
 Recent can re-sort after flow emissions; search now correctly covers retained
-history and caps after filtering. `BrowserCoordinator.recent()` combines and
-sorts up to 5,000 rows without `flowOn(Dispatchers.Default)`, unlike `topSites`
-and `continueTab`, so its transform runs in the UI collector's context; the
-other projections already move this work off the main thread. Home's top-sites
-flow likewise parses,
+history and caps after filtering. `BrowserCoordinator.recent()` combined and
+sorted up to 5,000 rows in the collector's context; merged #393 moves that
+transform to `Dispatchers.Default`. Home's top-sites flow parses,
 sensitivity-checks and groups every retained visit on each emission and each
 cutoff tick, then caps the tiles at six. Address suggestions rank parsed hosts,
 and several DAO paths have possible index/N+1 costs: history filtering/order,
@@ -748,19 +857,6 @@ visits and jobs. Add composite indexes or cache genuinely hot projections
 only with measured benefit, preserving migrations and deletion semantics.
 The candidate `visits(failed,lastSeenAt)` index is not automatically better
 than existing indexes. Effort: one to two days.
-
-### Take only the Home tiles the row still needs
-
-performance problems, stuttering, and jank — nice-to-have
-
-`HomeLinks.kt:88–100` maps every eligible site to a `HomeLink` before taking
-`HOME_LINK_LIMIT`, even when pins already fill the row. Large histories cause
-unnecessary allocations off the main thread on every ranking emission; no
-visible jank is established.
-
-Suggested fix: take only the remaining slots with a lazy sequence, preserving
-ranking and suppression semantics; profile ranking separately before broader
-changes. Effort: about two hours.
 
 ### Measure startup, live views, memory and power on the owner's device
 
@@ -890,19 +986,6 @@ node budget and end the walk as the node budget does, with a case in
 `native/src/test/capture.test.mjs`. Effort: about one day for evidence,
 further work depends on the result; the push budget is an hour.
 
-### Offer retry and settings actions for a failed search
-
-usability: fast, convenient, clear — nice-to-have
-
-`HisterSearchPanel.kt` and `KarakeepPanel.kt` show an error notice for a failed
-first search but offer no direct action: after reconnecting, the user must edit
-the query or reopen the scope, and an authentication failure has no shortcut to
-repair it.
-
-Suggested fix: add Retry for transient failures and Settings for
-authentication/configuration failures, keeping existing results during a failed
-later page. Effort: about half a day.
-
 ### Distinguish configuration loading from not configured
 
 usability: fast, convenient, clear — nice-to-have
@@ -992,6 +1075,52 @@ screenshot defect is claimed.
 Suggested fix: prototype a width-aware indentation cap while keeping semantic
 nesting and ordered markers; compare narrow, RTL and large-type examples.
 Effort: about half a day.
+
+### Do not report a Reader scroll edge from layout growth
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass)
+
+`ReaderView.kt` derives `ScrollEdge` from changes to
+`(firstVisibleItemIndex, firstVisibleItemScrollOffset, viewportSize)` while
+scrolling. Content inserted or relayouted above the viewport (a font-scale
+change, a link annotation settling) moves the anchor without a user gesture and
+can report `BOTTOM`, surfacing "Scroll to top" unasked. Not reproduced on a
+device; #386 and #404 touch nearby Reader chrome.
+
+Suggested fix: reproduce with a long article and a font-scale change; if
+confirmed, require an actual drag delta before publishing a direction, or
+compare item keys rather than offsets. Effort: about half a day.
+
+### The bottom bar stacks on almost every phone
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass, owner call)
+
+`BottomBar.kt` sets `ADDRESS_MIN_WIDTH = 132dp + 2 * 48dp` and
+`STACKED_BAR_BELOW = 6 * 48dp + ADDRESS_MIN_WIDTH` (about 516dp). Every current
+phone is narrower, so the address always takes its own row and the bar is about
+112dp plus its divider. That follows the owner's below-400dp rule and keeps six
+48dp actions, but it spends a large share of a small screen and reads taller
+than the design reference's quiet bar. The reserved width exists because Play
+and Reader live inside the chip.
+
+Suggested fix: compare screenshots before acting; options are moving those two
+tasks into More (they already exist there) or shrinking the reserved host width
+and ellipsizing earlier. This is an aesthetic judgment, not a defect. Effort:
+about half a day including device captures.
+
+### Empty and error states are plain
+
+visual issues and layout problems — nice-to-have (1 December 2026 independent pass)
+
+`OverlayMessage`, `EmptyRecent`, `ReaderMessage` and the remote search notices
+are functional but visually interchangeable: body text with a small button, no
+icon, accent or consistent vertical rhythm. #392 gives Home's own empty Quick
+links section its own explanation; the shared surfaces remain plain. A quiet
+pine glyph or rule and one shared empty-state component would make failures
+feel designed. Keep live regions and contrast; draw no decorative lock.
+
+Suggested fix: introduce one shared quiet empty/error surface, use it in those
+places, then check light/dark and 200% type. Effort: about half a day.
 
 ### Verify the remote search fields' Search action
 
@@ -1124,17 +1253,15 @@ usability: fast, convenient, clear — nice-to-have
 
 Forgetting a site asks for confirmation and states its local-versus-remote
 scope, visit removal is a deliberate tap, and the close Undo restores
-whether the closed tab was focused. Two gaps remain: the Undo snackbar says
-only "Tab closed" instead of the closed tab's bounded title with an untitled
-fallback, and removing a Hister exclusion is immediate, with no confirmation
-or explanation that it can enable future capture. A short-lived Forget undo
-would also have to restore affected capture state atomically, not just
-paint the row back.
+whether the closed tab was focused; the snackbar now names a usable closed-tab
+title (#377). One gap remains: removing a Hister exclusion is immediate, with no
+confirmation or explanation that it can enable future capture. A short-lived
+Forget undo would also have to restore affected capture state atomically, not
+just paint the row back.
 
-Suggested fix: use the available bounded title in Undo close, and give
-exclusion removal a truthful scope confirmation and useful empty-list
-guidance. Keep explicit close-and-forget semantics. Effort: about one day;
-never claim an already delivered remote capture can be unsent.
+Suggested fix: give exclusion removal a truthful scope confirmation and useful
+empty-list guidance. Keep explicit close-and-forget semantics. Effort: about
+half a day; never claim an already delivered remote capture can be unsent.
 
 ### Offer bulk tab actions without splitting Recent's mental model
 
@@ -1201,21 +1328,13 @@ font work, retaining actual document identity, opt-in capture and exclusions.
 Use the owner-selected renderer, not a second HTML browser engine. Effort:
 several days with native/device PDF fixtures.
 
-### Offer a Reader article outline
-
-missing features — nice-to-have
-
-`ReaderView.kt` renders heading blocks with heading semantics but offers no
-outline, so a reader of a long article must scroll to rediscover sections even
-though heading blocks and lazy-list positions already exist.
-
-Suggested fix: offer a compact bottom outline sheet with accessible heading
-labels and jump-to-section actions; do not add permanent chrome. Effort: about
-one day.
-
 ### Preserve a document-keyed Reader reading seam
 
 novel, delightful, or quirky ideas worth trying — nice-to-have
+
+The contents half of this idea is implemented (#372): Reader view lists its
+headings and jumps to them. Progress-line variants are open in #404. What
+remains is the per-document seam itself, plus an approximate reading-time cue.
 
 `ReaderView.kt:168–228` owns a new lazy-list state when Reader is recreated.
 A brief trip to the page or another tab can therefore lose a long article's
@@ -1491,19 +1610,6 @@ non-local suffix lookalikes, resolved addresses and redirect hops. Do not
 broaden unrelated pages' access to device/link-local targets. Effort: a few
 hours plus policy/network tests.
 
-### Use a neutral monogram for hostless documents
-
-visual issues and layout problems — nice-to-have
-
-Concurrent Devin-1 review: `ui/Formatting.kt::monogram` falls through to
-`displayHost`'s scheme-derived labels. Every `data:` document therefore shows
-D, with similar uniform scheme letters for other hostless pages. These tiles
-can look more like site identity than a neutral document marker.
-
-Suggested fix: use a neutral glyph for hostless pages while retaining the
-safe scheme-only address label. Never derive a fake host from arbitrary data
-or about-page text. Effort: a few hours with formatting/UI tests.
-
 ### Avoid a brief engine-start overlay flash on restored pages
 
 visual issues and layout problems — nice-to-have
@@ -1562,45 +1668,6 @@ rotation, clearing it on dismissal and process death. Do not re-display stored
 credentials or put the draft into a saved-state Bundle. Verify rotation,
 dismissal and process-loss behavior. Effort: about half a day.
 
-### Reject out-of-range ports in the address policy
-
-bugs — nice-to-have
-
-`AddressPolicy.kt:71` accepts any 1–5 digit port (`example.org:99999` classifies
-as Navigate), but the WHATWG parser then rejects the port, so the user only gets
-the generic "address not opened" snackbar instead of a local "malformed
-address" message.
-
-Suggested fix: treat ports above 65535 as `MALFORMED_ADDRESS` in
-`AddressPolicy`. Effort: small plus a unit test.
-
-### Fix the address policy's space handling
-
-bugs — nice-to-have
-
-`AddressPolicy.kt:97-99` documents that a known-scheme address navigates "as
-typed", but `AddressPolicy.kt:108` encodes only literal spaces as `%20`. Tabs
-and other whitespace inside a pasted `https:` link are left in place; the
-authority check accepts them and the engine may refuse the address, showing
-"address not opened" for a link that looked valid.
-
-Suggested fix: replace every whitespace character with `%20` (the existing
-`WHITESPACE` regex), or reject the address as malformed, and correct the doc
-comment to match. Add a policy test for a tab inside a pasted link. Effort:
-trivial.
-
-### Offer copying the article's address from Reader view
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-Reader view's top bar (`ReaderView.kt` `ShowPageBar`) offers only "Show the
-page"; a passage's source cannot be copied or shared without leaving the
-article.
-
-Suggested fix: add a "Copy link" action next to "Show the page", reusing
-`copyAddressToClipboard` (sensitive-marked like the bar's long-press copy).
-Effort: small.
-
 ### Keep the engine-start overlay behind the engine state
 
 visual issues and layout problems — nice-to-have
@@ -1610,28 +1677,6 @@ visual issues and layout problems — nice-to-have
 shows "page crashed" with a Reload button that cannot work yet.
 
 Suggested fix: check `STARTING` before `tab.crashed`. Effort: about 15 minutes.
-
-### Paint Home's wordmark before the links arrive
-
-visual issues and layout problems — nice-to-have
-
-`HomeScreen.kt:104-108` paints an empty background while the links flow is
-loading; the wordmark, heading and tiles appear together a moment later on
-every cold start on Home.
-
-Suggested fix: paint the wordmark and heading at once and load only the tiles
-below them. Effort: about an hour.
-
-### Re-request Find focus after the keyboard hides
-
-usability: fast, convenient, clear — nice-to-have
-
-`FindBar.kt:70` requests focus once per composition. After the user dismisses
-the keyboard (Back), the find field keeps no focus and hardware-keyboard typing
-goes nowhere until they tap it.
-
-Suggested fix: re-request focus when the IME hides while the find bar is open,
-or make the whole bar focusable. Effort: about 30 minutes.
 
 ### Do not wake the process to refresh relative times
 
@@ -1645,17 +1690,6 @@ including the server panels, which do not read the clock.
 Suggested fix: derive the relative time from one tick at the screen level, or
 tick only while the sheet is actually visible; scope the tick to the local
 rows' headers and times. Effort: about an hour.
-
-### Run Recent's filter off the main thread
-
-performance problems, stuttering, and jank — nice-to-have
-
-`RecentSheet.kt:153` filters up to 5,000 retained rows with
-`contains(ignoreCase = true)` during composition on the main thread, on every
-keystroke. A large history makes the filter a few milliseconds of jank.
-
-Suggested fix: run the filter on `Dispatchers.Default`, as
-`AddressSuggestions.rank` already does. Effort: about an hour.
 
 ### Answer a second intent without dropping the first sheet
 
@@ -1725,34 +1759,6 @@ shortcut to the tab list, distinct from the Recent button's long-press
 Suggested fix: add a `combinedClickable` long-press on the counter that opens
 Recent on `RecentScope.OPEN`. Effort: about an hour.
 
-### Book an outbox wakeup when a job is claimed
-
-bugs — nice-to-have
-
-`OutboxDispatcher.drain` books the next wakeup only in its `finally`. A
-process kill between `claim()` and that `finally` leaves the job `RUNNING`
-under a lease with no alarm booked, so delivery recovers only when WorkManager
-re-runs the interrupted `OutboxWorker` (it never returned a `Result`) or the
-user opens the app. That is likely but not guaranteed on every device.
-
-Suggested fix: book a wakeup right after a successful claim, at the claim's
-`leaseUntil`, so a kill always leaves an alarm behind. Test a kill between
-claim and finish. Effort: under a day.
-
-### Map a handler's own cancellation to a failed attempt
-
-bugs — nice-to-have
-
-`OutboxDispatcher.step` maps a `CancellationException` thrown by a handler's
-own internals (not the drain's cancellation, which is rethrown) to `null`, and
-`drain` then records `DispatchResult.Retry("dispatch_failed")`: a handler bug
-that cancels itself is retried to the attempt limit instead of failing
-honestly. `dispatch` rethrows such exceptions into exactly this path.
-
-Suggested fix: distinguish a handler-originated cancellation and map it to
-`Rejected`/`Failed`, reserving `Retry` for explicit transport outcomes.
-Effort: a few hours.
-
 ### Complete the engine's per-view cleanup paths
 
 bugs — nice-to-have
@@ -1774,21 +1780,17 @@ branch, gate `ImeHidden` on `Keyboard::Open`, and arm the media hold in
 Effort: under an hour each once the android-only build and a device run are
 available.
 
-### Harden KeystoreSecretStore writes and reads
+### Distinguish a lost Keystore key from a transient read failure
 
 bugs — nice-to-have
 
-`SecretStore.kt:107-114` writes through a fixed `<name>.tmp` path: a kill
-between write and rename leaves an orphan that is never cleaned, and any
-future concurrent write to one `SecretName` can interleave bytes into a
-corrupt ciphertext (key creation itself is serialized under a process-wide
-lock). `:94-96` treats every `ProviderException` on read as a lost Keystore
+`SecretStore.kt` treats every `ProviderException` on read as a lost Keystore
 key, so a transient failure (boot, load) makes the UI demand a credential
-that is intact.
+that is intact. The write-side temporary-file hazards are fixed in open PR
+#398.
 
-Suggested fix: unique temp name per write plus rename, drop stale `*.tmp`
-files at startup, and distinguish key-loss from transient failure,
-reporting the latter as temporarily unavailable. Effort: a few hours.
+Suggested fix: distinguish key-loss from transient failure, reporting the
+latter as temporarily unavailable. Effort: a few hours.
 
 ### Keep one media player at a time
 
@@ -1799,6 +1801,9 @@ bugs — nice-to-have
 players that fight over audio focus and reveal each other on close.
 `PlaybackRequests.kt:13-20` evicts at four entries: a fifth rapid offer evicts
 an id whose activity is still launching, and that player flashes and closes.
+`PlayerActivity.onDestroy` also removes its request only when `isFinishing`, so
+a destruction without `finish()` leaves the media address in that cache until
+the cap evicts it.
 
 Suggested fix: `launchMode="singleTop"` with `onNewIntent` replacing the
 request (or a single-player guard), and refuse or hold offers while a player
@@ -1889,6 +1894,35 @@ drag offset itself is correctly kept in a `graphicsLayer`).
 Suggested fix: derive a boolean or draw the line from a `State` read in the
 draw phase. Effort: an hour or two.
 
+### Scope the browser screen's high-frequency state reads
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, fourth review)
+
+`BrowserScreen` collects the whole `BrowserState` at the top and reads
+`notice`, `keyboard` and `editorCaret` in its own body. Every caret move,
+keyboard request or notice therefore re-executes the whole screen function and
+rebuilds the bottom bar's callbacks (`onBack`, `onSave`, `onPlayMedia`,
+`editor`, `menuButton`), so `BottomBar` cannot skip. Typing in a page field is
+the common case that hits this.
+
+Suggested fix: read the high-frequency fields in small child composables (or
+`rememberUpdatedState`) and keep the bar's callbacks stable; the structural fix
+is scoped state reads. Validate with a layout-inspector trace on a device.
+Effort: one to two days.
+
+### Scope the video download progress to its dialog
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026, fourth review)
+
+`VideoDownloads` publishes a new state on every exporter progress callback,
+and `VideoExporter` calls it every 250 ms. `BrowserScreen` collects
+`graph.videoDownloads.current` at the top, so the whole screen recomposes
+four times a second while a download runs. Only `VideoDownloadDialog` reads
+it.
+
+Suggested fix: collect the flow inside the dialog (or a small host
+composable). Effort: under an hour.
+
 ### Show notices while a modal sheet is open
 
 usability: fast, convenient, clear — nice-to-have
@@ -1902,31 +1936,6 @@ sheet. Only Recent hosts its own snackbars.
 Suggested fix: render a notice host inside each sheet as Recent does, or move
 the host above sheets. Effort: half a day.
 
-### Restore the splash icon's tile
-
-visual issues and layout problems — nice-to-have
-
-`values/themes.xml:13-16` uses `ic_launcher_foreground` (the ivory glyph and
-its pine tile) on the `window_background` color: against the dark night
-background the pine tile at roughly 1.6:1 all but disappears, and against
-light paper the ivory glyph at roughly 1.1:1 half-does, so the launch screen
-never reads as the launcher icon.
-
-Suggested fix: set `windowSplashScreenBackground` to the icon's pine tile
-color, or use the full adaptive `@mipmap/ic_launcher`. Effort: an hour.
-
-### Keep reader chrome out of the reader zoom
-
-visual issues and layout problems — nice-to-have
-
-`ReaderView.kt:149,202,227-235` applies the reader's density override
-(`fontScale * textSize.zoom`) to the whole article subtree including the
-app's own "Show the page" button and scroll control, so reader chrome inflates
-with the reading size (at 150% the label dwarfs its 48dp target).
-
-Suggested fix: move `ShowPageBar` and the scroll control outside the
-`CompositionLocalProvider`. Effort: an hour or two.
-
 ### Smooth the bottom-bar hide/show viewport change
 
 usability: fast, convenient, clear — nice-to-have
@@ -1938,17 +1947,6 @@ October 2026); only the abruptness is open, not the behavior.
 
 Suggested fix: animate the inset change if the owner wants it smoother; do
 not change the freed-space requirement. Effort: about a day.
-
-### Add a haptic tick at the tab-swipe threshold
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-The bottom-bar tab swipe shows a directional line filling toward its 56dp
-threshold; one light haptic tick as it fills would confirm the pending switch
-without looking.
-
-Suggested fix: vibrate once when the gesture crosses the threshold, respecting
-the system haptic setting. Effort: an hour.
 
 ### Offer Save to Karakeep on the opened-in-background notice
 
@@ -1997,17 +1995,6 @@ back-and-forth browsing pays two taps per forward.
 Suggested fix: long-press Back for Forward (the bar already teaches
 long-press on Recent) with a haptic tick, keeping Forward in More as the
 visible route. Effort: hours.
-
-### Add a haptic tick at the reload-pull threshold
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-Sibling of the tab-swipe tick above: one light tick when the pull-to-reload
-gesture crosses its threshold would confirm the pending reload without
-looking.
-
-Suggested fix: vibrate once on threshold crossing in the pull tracking,
-respecting the system haptic setting. Effort: an hour.
 
 ### Show the report id in the preview
 
@@ -2078,28 +2065,6 @@ are about to send.
 Suggested fix: scale the cap with the window size class. Effort: under an
 hour.
 
-### Lift the dark scheme's darkest container
-
-aesthetics and theming — nice-to-have
-
-`Theme.kt`'s dark `surfaceContainerLowest` is `0xFF0A110D`, darker than the
-charcoal surface and close to black. On OLED it can read as a hole rather than
-a raised surface.
-
-Suggested fix: lift it to a tone that stays above the surface. Effort: under
-an hour.
-
-### Add a reading-progress bar to Reader view
-
-novel, delightful, or quirky ideas worth trying — nice-to-have
-
-`ReaderView.kt` tracks the article's scroll position for the scroll edge
-button but shows no progress. A thin bar that fills as the user moves through
-the article gives a sense of progress and a quick way back to the top.
-
-Suggested fix: derive it from the existing scroll state. Effort: under an
-hour.
-
 ### Add a "jump back in" card to Home
 
 novel, delightful, or quirky ideas worth trying — nice-to-have
@@ -2109,17 +2074,6 @@ reopen would make the new-tab page more useful without a busy dashboard.
 
 Suggested fix: read the existing Recent projection. Effort: about half a
 day.
-
-### Request the find bar's focus after the field is placed
-
-usability: fast, convenient, clear — nice-to-have
-
-`FindBar.kt:70` requests focus in `LaunchedEffect(Unit)`, which can run before
-the `OutlinedTextField` is attached. The find field can then open without
-focus and the user must tap it.
-
-Suggested fix: request focus from a `LaunchedEffect` keyed on the field's
-placement, or use `Modifier.onPlaced`. Effort: under an hour.
 
 ### Answer HTTP/0.9 with a valid status line on Python 3.12
 
@@ -2289,24 +2243,6 @@ Suggested fix: count consecutive failing drains in the dispatcher and double
 the fallback up to `RetryPolicy`'s ceiling, resetting on the first healthy
 read. Extend `aBrokenQueueStillBooksItsNextWakeup`. Effort: about an hour.
 
-### Report a failed settings write instead of crashing
-
-bugs — nice-to-have
-
-The settings sheet launches its writes bare: Save, Check connection and
-Remove of each service, the Karakeep list choice, Hister's capture switch and
-its exclusions (`SettingsSheet.kt`, eight `scope.launch` blocks). They read
-and write Room, which throws when storage fails (a full disk, an I/O error),
-and nothing catches it, so the app ends. The Home editor, the report drafts
-and the appearance settings catch the same failure and say so.
-
-Suggested fix: catch at each launch as `HomeEditorSheet.change` does and show
-the section's message. `ServiceFormActions.perform` must keep rethrowing
-(`aFailureReleasesTheAdmission` pins it), so the catch belongs at the call
-sites, applied through `complete` so that it respects the form's edit fence.
-Extend `SettingsSheetTest` with throwing `configure` and
-`setCaptureEnabled` stubs. Effort: about two hours.
-
 ### Say which address Check connection checked
 
 UI/UX — nice-to-have
@@ -2319,21 +2255,6 @@ describes the old server and reads as if the new one worked.
 Suggested fix: name the address that was checked next to the answer, or
 check the drafts without storing them. The second changes what Check means
 and needs the owner's decision. Effort: under an hour for the first.
-
-### Stage an upload whose provider cannot name it
-
-bugs — nice-to-have
-
-`UploadStaging.copy` asks the provider for the file's display name before
-anything else, without a guard. A provider that throws from `query` but
-serves the stream fails the whole pick as unreadable. The size query right
-after it already treats a throwing provider as "unknown", and a missing name
-already falls back to `upload`.
-
-Suggested fix: catch in `displayName` as `reportedSize` does.
-`aProviderFailureIsRedactedAndDoesNotDeleteAnEarlierPick` uses such a
-provider for its failure and needs one that fails on `openFile` instead.
-Effort: under an hour.
 
 ### Keep the fragment of an address named to site-check
 
@@ -2349,3 +2270,316 @@ state that was never loaded. A named `file:` address keeps its fragment.
 Suggested fix: keep the normalized address as the store key and load the
 address as written, or refuse a named address with a fragment and say why.
 Test next to `test_named_urls_and_local_files`. Effort: about an hour.
+
+### Keep the Save button's status across a navigation
+
+bugs — nice-to-have (needs a Compose/device observation, 1 December 2026)
+
+`BrowserScreen` collects `graph.integrations.saveStatus(url)` with
+`remember(tab?.url)` and `collectAsStateWithLifecycle(PageSaveStatus(null,
+Unsaved))`. The comment says the bar keeps the last status until the new
+page's arrives, but a new flow resets the state to `Unsaved`, so the button
+can briefly read "Save" on a page that is already saved. The same pattern
+feeds the Hister "sent" check.
+
+Suggested fix: confirm the frame on a device, then keep the previous value
+across the flow change or suppress the initial `Unsaved` for a new address.
+Effort: about half a day with a Compose test.
+
+### Write the retention anchor only when it changes
+
+performance problems, stuttering, and jank — nice-to-have (1 December 2026)
+
+`RetentionClock.now()` writes its anchor to SharedPreferences on every call.
+`runMaintenance()` runs at every process start and whenever the unused-tabs
+setting changes, so each is an `apply()` on the caller's thread. The value
+rarely changes.
+
+Suggested fix: write only when the trusted time or boot changes, or throttle
+to the maintenance cadence. Effort: about half an hour.
+
+### Decide how shared text treats Unicode whitespace
+
+general issues — nice-to-have (1 December 2026)
+
+`IncomingIntents.oneLine` collapses ASCII whitespace but keeps other Unicode
+whitespace as content, while `AddressPolicy.WHITESPACE` treats Unicode spaces
+as separators. A shared link with a non-breaking space can therefore reach the
+editor as content. The current behavior is deliberate ("as in the old
+trim-and-replace"), so this needs a decision, not a silent change.
+
+Suggested fix: pick one rule for both paths, document it, and test a share
+with U+00A0. Effort: about half an hour.
+
+### Note the MediaNetworkTest loopback dependency
+
+general issues — nice-to-have (1 December 2026)
+
+`MediaNetworkTest.aNameWithAClosedAndAnOpenAddressReachesTheOpenOne` binds
+`127.0.0.2`. On a stock macOS host that address is not assigned to `lo0`, so
+the test fails with `BindException: Can't assign requested address` before it
+tests anything. A temporary `sudo ifconfig lo0 alias 127.0.0.2` makes it pass.
+This is an environment prerequisite, not a product defect, but it is not
+recorded anywhere and a clean host sees a red suite.
+
+Suggested fix: document the loopback alias in BUILDING.md, or have the test
+skip with a clear message when the address cannot be bound. Effort: under an
+hour.
+
+### Use the icon's fold as a quiet motif
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026)
+
+The launcher artwork is an ivory folded C. A faint fold could recur as a
+folded card corner on Home tiles, a loading shimmer while the engine starts,
+or a page-turn cue in Reader, giving the app a distinctive detail without
+baking anything into the square source artwork.
+
+Suggested fix: try one small treatment at a time, respect reduced motion and
+keep the page central. Effort: about half a day per treatment.
+
+### Show Recent's first load
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 (codex review))
+
+`RecentSheet.kt` renders nothing below the filter while the first `recent()`
+answer is null. A sheet opened immediately after process start can look empty
+for a moment. The Karakeep and Nogon panels already show a progress line while
+their first answer waits; the local list should do the same.
+
+Suggested fix: show a thin progress line while `rows == null`, keeping the
+title, chips and filter in place. Effort: under an hour.
+
+### Offer a Reader type-face choice
+
+missing features — nice-to-have (1 December 2026 (codex review))
+
+Reader view hard-codes the system serif for the article (`ReaderType`). Serif
+is a good default, but a sans and a monospace option would make Reader feel
+personal without bundling fonts. The existing text-size control stays.
+
+Suggested fix: add a local Reader type-face setting (serif/sans/mono) that
+reuses system families, and test long articles, RTL and large type. Effort:
+about half a day.
+
+### Make the address chip a small command menu
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 (codex review))
+
+The address chip's long-press only copies the address. It is the natural
+command center for the page: Copy, Share, Page info and Pin to Home would be
+one gesture away without adding bar clutter.
+
+Suggested fix: add a long-press menu to `AddressChip`, routing through the
+existing share, page-info and Home-pin paths; keep the tap as Edit. Effort:
+about half a day.
+
+### Build one reading-first visual system
+
+aesthetics and theming — nice-to-have (1 December 2026 (codex review))
+
+The palette and type are coherent, but the surfaces are not yet a system:
+Home uses 24dp gutters, Recent 16dp, Settings 24dp, the address editor 4/8dp,
+and Material's default sheet corners differ from the design reference's 23dp.
+A single sheet spacing/surface rule, a restrained type hierarchy (serif
+wordmark, tabular figures for times and counts, quieter meta text) and a
+shared tint family for chips, pressed rows and tiles would make the app feel
+designed rather than defaulted.
+
+Suggested fix: define the rule in the design reference, then align one surface
+at a time (sheet container, suggestion panel, find bar, reader top bar) with
+synthetic light/dark, 320dp and 200%-type checks. Keep touch targets and
+TalkBack semantics. Effort: about half a day per surface.
+
+### Turn the reader scroll button into a progress ring
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 (codex review))
+
+The reader already has a scroll-edge button and (in open PRs) a progress bar.
+Drawing the article's progress as a ring around that button would turn a
+utility control into a quiet reading instrument and remove the need for a
+separate bar.
+
+Suggested fix: derive the ring from the same lazy-list state, keep the
+existing top bar as an option, and verify reduced-motion and contrast. Effort:
+about half a day.
+
+### Show open tabs as preview cards
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Recent's open-tab rows are text and a monogram. A small, local, bounded page
+snapshot per open tab, and an optional grid overview, would make the tab
+switcher far easier to scan and would give Combray a high-value browser look.
+
+Suggested fix: capture a bounded thumbnail per live view, keep it in memory,
+evict it with the view, and never upload it. This needs engine support for a
+thumbnail and an explicit privacy decision; do not fetch favicons or page
+content over the network for chrome.
+
+### Keep a local read-later list
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+A one-tap star could keep a page on this device without sending it to
+Karakeep, separating "read soon" from "keep forever". The durable save queue,
+history and retention model already provide the storage and undo semantics.
+
+Suggested fix: make it an explicit local-only feature with its own retention
+and deletion, and keep it out of the Karakeep outbox. Effort: about a day
+after the product choice.
+
+### Give Reader its own typography controls
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Reader owns its type, but the only control is the global text-size zoom. A
+compact sheet for serif/sans, measure and leading would serve long reading
+sessions better and would feel like a high-value reading app.
+
+Suggested fix: keep it local, off by default, and reuse the existing semantic
+colors and contrast checks. Effort: about a day.
+
+### Search tabs, history and actions from the address chip
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026, fourth review)
+
+Long-pressing the address chip could search open tabs, history and actions
+together, with the same local-only rules as the existing suggestions. This is
+a macOS-style command palette built from `AddressSuggestions` and
+`RecentItem`.
+
+Suggested fix: prototype one explicit action, keep it local, and do not add
+network autosuggest. Effort: about a day.
+
+### Do not crash on a hostless https address in `kagiQuery`
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`AddressPolicy.kagiQuery` calls `uri.host.equals(...)` and
+`uri.scheme.equals(...)` without a null check. `URI("https:///search?q=x")`
+has a null host, so a tab whose committed address has no host would crash the
+address editor. Servo normalises web addresses, so this is a defensive fix
+rather than a reported crash.
+
+Suggested fix: safe calls (`uri.host?.equals(...) == true`) and a test for a
+hostless `https:` address. Effort: under an hour.
+
+### Show a page-opened window as loading until its first commit
+
+usability: fast, convenient, clear — nice-to-have (1 December 2026 third review)
+
+`BrowserCoordinator.onTabOpened` creates a logical tab with no address and a
+live native view. `LiveView.loading` defaults to false and no app request arms
+`awaitingCommit`, so `publish()` reports no loading and the bar shows neither
+a progress line nor Stop until the first commit. The page-opened fix (#389)
+gave the window the browsing bar; the blank state still has no progress.
+
+Suggested fix: set the view's loading state on `onTabOpened` and clear it on
+the first commit, on a refusal with no document, and when the window closes.
+Test a `window.open` before its first commit. Effort: about half a day with a
+device run.
+
+### Read the text-size draft once per button
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`TextSizeDialog` derives `enabled` from `size = current()` at composition, but
+the click handlers call `current().smaller()` / `current().larger()` again. A
+durable write completing between composition and the click can leave an
+enabled button that does nothing, or a disabled button that had a step.
+
+Suggested fix: call `onChange` with the already-computed `smaller` / `larger`
+and add a Compose test that changes the durable value mid-dialog. Effort: under
+an hour.
+
+### Base media mixed content on the page, not the referrer
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`MediaPolicy.origin` sets `secure` when the page, its blob maker, or the
+referrer is https. The document making the request decides mixed content, so
+an `http:` iframe with an `https:` parent is treated as secure and its `http:`
+media is allowed. This is permissive, not a device-rule hole, but it is not
+the documented rule.
+
+Suggested fix: base `secure` on the page (or its blob maker) alone and add a
+`MediaPolicyTest` case for an http page with an https referrer. Effort: under
+an hour.
+
+### Decide whether a bare host's trailing slash is one Hister document
+
+general issues — nice-to-have (1 December 2026 third review)
+
+`HisterIntegration.documentKey` keeps a trailing slash, so `https://host` and
+`https://host/` are different capture keys. If the deployed Hister normalises
+the bare host's slash away, one page is captured as two documents; if it does
+not, the key is correct. The inspected revision does not settle it.
+
+Suggested fix: verify against the installed server, then either strip the
+slash in the key or document the choice. Effort: under an hour once the server
+contract is known.
+
+### Report a succeeded save without a receipt as Saved
+
+bugs — nice-to-have (1 December 2026 third review)
+
+`Integrations.saveStatus` requires `saves.hasCreationReceipt(job)` to call a
+succeeded job `Saved`. A succeeded job written before the receipt travelled in
+its payload has no receipt, so the row falls through to `Pending` forever
+after an upgrade. No installed release exists yet, so this is a migration edge
+rather than a live defect.
+
+Suggested fix: treat a succeeded job with a matching saved row as `Saved` even
+without a receipt, or backfill the receipt in the schema-6 migration. Effort:
+under an hour.
+
+### Try a home-screen widget
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 third review)
+
+Android's counterpart to a macOS widget: a small Combray widget with the
+Continue card and a search field that opens the address editor. It reuses the
+existing `continueTab` projection and `LaunchRequest.EditNewTab`; no new data
+model and no remote data.
+
+Suggested fix: prototype one widget, keep the Continue projection local, and
+make the search field open the existing editor rather than a second search
+path. Effort: about a day.
+
+### Try a focus mode for reading
+
+novel, delightful, or quirky ideas worth trying — nice-to-have (1 December 2026 third review)
+
+The bottom bar already auto-hides on scroll. A deliberate mode that keeps it
+hidden and reveals it on a tap or a scroll up would serve long articles and
+video. The first tap must always reveal, so the mode cannot trap the user.
+
+Suggested fix: add a control in the toolbar menu, keep the reveal gesture
+obvious, and test with the scroll-edge button and the find bar. Effort: about
+half a day.
+
+### Try a Reader drop cap and a save bloom
+
+aesthetics and theming — nice-to-have (1 December 2026 third review)
+
+Two small, literary details: a single large initial letter on the first
+paragraph of a Reader article (same serif and ink as the body, disabled for
+RTL and very short articles), and a slight spring overshoot on the Save icon's
+Saved state, paired with the existing haptic. Both are local and respect
+reduced motion.
+
+Suggested fix: try one at a time with contrast and large-type checks; a drop
+cap must not touch links or page-controlled fonts. Effort: about half a day
+per treatment.
+
+### Checked and dismissed on 1 December 2026 (third review)
+
+general issues — nice-to-have (1 December 2026 third review)
+
+- The media offer snackbar does not outlive its page: a Robolectric test
+  showed the `LaunchedEffect` key change cancels the suspended `showSnackbar`
+  and clears `currentSnackbarData`.
+- `IncomingIntents.oneLine` dropping leading Unicode whitespace is pinned by
+  `IncomingIntentsTest`; the open question is recorded in "Decide how shared
+  text treats Unicode whitespace".

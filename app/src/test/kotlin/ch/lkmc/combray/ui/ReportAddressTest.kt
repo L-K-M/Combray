@@ -21,8 +21,18 @@ class ReportAddressTest {
     @Test
     fun trimmingRemovesUserInformationAndPathParameters() {
         assertEquals("https://example.org/a/cart", ReportAddress.siteAndPath("https://example.org/a;v=1/cart;jsessionid=8F3A?item=2"))
-        assertEquals("https://example.org/", ReportAddress.siteAndPath("https://user:pass@example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://user:pass@example.org/"))
         assertEquals("https://example.org:8443", ReportAddress.siteAndPath("https://user@example.org:8443"))
+    }
+
+    /** The service treats a bare host's slash as the same site, so both spellings trim alike. */
+    @Test
+    fun aBareHostsTrailingSlashTrimsAway() {
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org"))
+        assertEquals("http://example.org:8080", ReportAddress.siteAndPath("http://example.org:8080/"))
+        // A real path keeps its trailing slash: it names a different resource.
+        assertEquals("https://example.org/a/", ReportAddress.siteAndPath("https://example.org/a/"))
     }
 
     @Test

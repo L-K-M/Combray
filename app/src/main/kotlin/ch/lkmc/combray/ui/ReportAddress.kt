@@ -17,8 +17,10 @@ internal object ReportAddress {
      * [url] with only its scheme, host, port and path: user information, path parameters
      * (`/cart;jsessionid=…`), query and fragment go, as any of them can carry a sign-in or
      * session code. A serialized URL percent-encodes `?` and `#` before its query and `@` in its
-     * user information, so no cut splits a host or a path segment's name. Text without `://`
-     * has no authority or path to read: only its query and fragment go.
+     * user information, so no cut splits a host or a path segment's name. A bare host's trailing
+     * slash goes too, so `https://example.org/` and `https://example.org` trim alike; the service
+     * treats them as one site. Text without `://` has no authority or path to read: only its
+     * query and fragment go.
      */
     fun siteAndPath(url: String): String {
         val cut = url.indexOfFirst { it == '?' || it == '#' }
@@ -30,7 +32,10 @@ internal object ReportAddress {
         val pathStart = address.indexOf('/', authorityStart).takeIf { it >= 0 } ?: address.length
         val hostAndPort = address.substring(authorityStart, pathStart).substringAfterLast('@')
         val path = address.substring(pathStart).split('/').joinToString("/") { it.substringBefore(';') }
-        return address.substring(0, authorityStart) + hostAndPort + path
+        // A lone "/" is the bare host's slash, not a path segment: drop it so both spellings of
+        // the site trim to the same address.
+        val kept = if (path == "/") "" else path
+        return address.substring(0, authorityStart) + hostAndPort + kept
     }
 
     /**

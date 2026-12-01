@@ -116,11 +116,7 @@ object AddressPolicy {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), null)
         }
         if (text.any { it.isWhitespace() }) return AddressInterpretation(search, null)
-        // A port above the 16-bit range is refused by the URL parser, so say so locally rather
-        // than letting the engine reject the address after it was opened. A search would send
-        // the host to Kagi for a typo the user can see and fix. This runs after the whitespace
-        // check: a multi-word query that merely mentions host:port is a search, not an address.
-        if (hasOutOfRangePort(text)) {
+        if (hasInvalidSchemelessPort(text)) {
             return AddressInterpretation(AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), null)
         }
         if (scheme != null && !looksLikeHostAndPort(text)) {
@@ -207,32 +203,22 @@ object AddressPolicy {
     private fun checkAuthority(authority: String, address: String): AddressDecision {
         if ('@' in authority) return AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS)
         if (authority.isEmpty()) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
-        // A port the URL parser would refuse is a malformed address, not a page to open.
-        if (outOfRangePort(authority)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        val (_, port) = splitPort(authority) ?: return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
+        if (!port.isNullOrEmpty() && !validPort(port)) return AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS)
         return AddressDecision.Navigate(address)
     }
 
-    /** Whether [text]'s authority ends in a port above [MAX_PORT], before any path or query. */
-    private fun hasOutOfRangePort(text: String): Boolean {
-        val authority = text.trimStart('/', '\\').takeWhile { it != '/' && it != '?' && it != '#' && it != '\\' }
-        return outOfRangePort(authority)
+    /** A numeric but unusable port is a malformed address, not a query for Kagi. */
+    private fun hasInvalidSchemelessPort(text: String): Boolean {
+        val authority = text.takeWhile { it !in URL_DELIMITERS }
+        val (_, port) = splitPort(authority) ?: return false
+        if (port.isNullOrEmpty() || !port.all { it in '0'..'9' }) return false
+        val host = authority.substringBeforeLast(':')
+        return !validPort(port) && schemelessHost("$host/") != null
     }
 
-    /** [authority] ends in a numeric port above [MAX_PORT], in a bracketed or plain authority. */
-    private fun outOfRangePort(authority: String): Boolean {
-        val port = if (authority.startsWith("[")) {
-            val end = authority.indexOf(']')
-            if (end < 0) return false
-            authority.substring(end + 1).removePrefix(":")
-        } else {
-            authority.substringAfterLast(':', missingDelimiterValue = "")
-        }
-        if (port.isEmpty() || port.any { !it.isDigit() }) return false
-        // A digit run longer than five (after leading zeros) is over MAX_PORT even when it
-        // overflows Int; toIntOrNull would return null and let it through.
-        val digits = port.trimStart('0')
-        return digits.length > 5 || (digits.isNotEmpty() && digits.toInt() > MAX_PORT)
-    }
+    private fun validPort(port: String): Boolean =
+        PORT.matches(port) && port.toIntOrNull()?.let { it in 1..MAX_PORT } == true
 
     private fun authorityOf(address: String): String? {
         val afterScheme = address.substringAfter("://", missingDelimiterValue = "")
@@ -307,7 +293,7 @@ object AddressPolicy {
         val hasPath = authority.length < text.length
 
         val (host, port) = splitPort(authority) ?: return null
-        if (port != null && !PORT.matches(port)) return null
+        if (port != null && !validPort(port)) return null
         val shape = when {
             host.startsWith("[") && host.endsWith("]") -> addressShape(ipv6Bytes(host.removeSurrounding("[", "]")))
             // Servo reads a zero-padded octet as octal (WHATWG URL): "010.0.0.5" is 8.0.0.5, so such

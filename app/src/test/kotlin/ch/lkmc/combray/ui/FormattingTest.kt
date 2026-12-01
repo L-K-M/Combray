@@ -101,6 +101,16 @@ class FormattingTest {
     }
 
     @Test
+    fun hostlessPagesGetANeutralMonogram() {
+        assertEquals("•", monogram("data:text/html,x"))
+        assertEquals("•", monogram("about:blank"))
+        assertEquals("•", monogram("file:///sdcard/a.html"))
+        assertEquals("•", monogram("blob:null/0f1e"))
+        // A blob made by a web page still names that page's site.
+        assertEquals("E", monogram("blob:https://example.org/0f1e"))
+    }
+
+    @Test
     fun daysCountByCalendarNotByHours() {
         val zurich = ZoneId.of("Europe/Zurich")
         fun at(text: String) = LocalDateTime.parse(text).atZone(zurich).toInstant().toEpochMilli()
@@ -162,5 +172,17 @@ class FormattingTest {
         assertEquals(HostlessPage.OTHER, HostlessPage.of("about:accounts.example.com"))
         assertEquals(HostlessPage.OTHER, HostlessPage.of("blob:null/0f1e"))
         assertEquals(HostlessPage.OTHER, HostlessPage.of("https://"))
+    }
+
+    @Test
+    fun aClosedTabsTitleIsOneBoundedLine() {
+        assertEquals(null, closedTabTitle(null))
+        assertEquals(null, closedTabTitle("  \n\t "))
+        assertEquals("A tidy title", closedTabTitle("  A tidy\n title  "))
+        // Bidi overrides cannot pose as the app's own confirmation.
+        assertEquals("safe", closedTabTitle("sa\u202Efe"))
+        // 120 characters plus the ellipsis.
+        assertEquals(121, closedTabTitle("x".repeat(4_000))?.length)
+        assertTrue(closedTabTitle("x".repeat(4_000))!!.endsWith("\u2026"))
     }
 }
