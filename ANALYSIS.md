@@ -41,9 +41,9 @@ DeepSeek helper reviews stalled without findings; no helper output was used as
 evidence.
 
 A further independent pass at the same base added the entries marked
-"1 December 2026 (independent pass)" below. Its two PRs are listed under
-"Implemented in open PRs": a Reader contents outline (#372) and an Undo close
-snackbar that names the page (#377). A third PR (#374) made the same
+"1 December 2026 (independent pass)" below. Its PRs were a Reader contents
+outline (#372), still listed under "Implemented in open PRs", and an Undo close
+snackbar that names the page (#377), merged. A third PR (#374) made the same
 `HomeLinks.state` change as #408 and was closed as a duplicate.
 
 A further concurrent review at the same base read the Compose UI, core, engine
