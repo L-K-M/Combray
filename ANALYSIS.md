@@ -18,7 +18,8 @@ entries marked "1 December 2026 (second review)" below. Its four small PRs are
 also listed under "Implemented in open PRs" and are omitted from the open
 sections: a stale engine refusal notice (#379), Recent's main-thread filter
 (#393), a Reader progress line (#397) and Settings write failures (#403). #379
-merged as `73f3b77f` and #393 as `b5b6f756`; #397 and #403 remain open.
+merged as `73f3b77f`, #393 as `b5b6f756` and #397 as `ca856dd0`; #403 remains
+open.
 
 A further concurrent review at the same base read the app, core, engine and
 native sources. Its new entries are marked "1 December 2026 (third review)";
@@ -215,9 +216,6 @@ none is merged yet, so none is a claim about main.
 - #385 `kkm/hostless-monogram`: hostless documents use the neutral glyph
   instead of a scheme letter; a `blob:` page keeps its maker's initial. Tests:
   `FormattingTest`.
-- #397 `ui/reader-reading-progress`: a thin Reader progress line derived from
-  the first visible item, read in the indicator's draw phase. Tests:
-  `ReaderProgressTest`.
 - #403 `fix/settings-write-failures`: Settings' configuration, check, removal,
   list, capture and exclusion writes report a failure instead of crashing.
   Tests: `SettingsLaunchTest`.
@@ -1339,9 +1337,8 @@ several days with native/device PDF fixtures.
 novel, delightful, or quirky ideas worth trying — nice-to-have
 
 The contents half of this idea is implemented (#372): Reader view lists its
-headings and jumps to them. Progress-line variants are open in #397 and #404.
-What remains is the per-document seam itself, plus an approximate reading-time
-cue.
+headings and jumps to them. Progress-line variants are open in #404. What
+remains is the per-document seam itself, plus an approximate reading-time cue.
 
 `ReaderView.kt:168–228` owns a new lazy-list state when Reader is recreated.
 A brief trip to the page or another tab can therefore lose a long article's
