@@ -9,6 +9,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -76,7 +77,12 @@ class KeystoreSecretStore(
     private val directory = File(
         context.noBackupFilesDir,
         if (keyAlias == KEY_ALIAS) "secrets" else "secrets-$keyAlias",
-    ).apply { mkdirs() }
+    ).apply {
+        mkdirs()
+        // A kill between a write and its rename leaves an orphan. It is never the stored secret,
+        // so the next process (a new instance over the same directory) removes it.
+        listFiles()?.filter { it.isFile && it.name.endsWith(TEMP_SUFFIX) }?.forEach { it.delete() }
+    }
 
     override fun read(name: SecretName): String? {
         val file = file(name)
@@ -108,9 +114,16 @@ class KeystoreSecretStore(
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        val temporary = File(directory, "${name.name}.tmp")
-        temporary.writeBytes(sealed)
-        if (!temporary.renameTo(file(name))) throw IllegalStateException("could not store ${name.name}")
+        // A unique name per write: two concurrent writes to one SecretName cannot interleave
+        // their bytes into one ciphertext, and the last rename wins.
+        val target = file(name)
+        val temporary = File(directory, "${name.name}.${UUID.randomUUID()}$TEMP_SUFFIX")
+        try {
+            temporary.writeBytes(sealed)
+            if (!temporary.renameTo(target)) throw IllegalStateException("could not store ${name.name}")
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
     }
 
     override fun delete(name: SecretName) {
@@ -151,5 +164,6 @@ class KeystoreSecretStore(
         const val IV_BYTES = 12
         const val TAG_BITS = 128
         const val KEY_BITS = 256
+        const val TEMP_SUFFIX = ".tmp"
     }
 }
