@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Reader view has a Copy link action beside Show the page, and its own bar
+  keeps the window's text size instead of growing with the reading zoom.
 - Menu › Download video saves a video as an MP4 in Downloads without
   leaving the page. The media list also has a download button beside each
   video. Finite HLS streams include their separate audio; keep Combray
@@ -206,6 +208,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The Undo snackbar after closing a tab names the page when it has a usable
+  title, bounded to one line; untitled tabs keep the short message.
+- The dark scheme's lowest container sits above the charcoal surface instead
+  of below it, and the launch window shows the emblem on the launcher
+  artwork's pine tile, so the splash reads as the icon in light and dark.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 
@@ -341,10 +348,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Recent and Home's Continue card say "Just now" for a page used within
-  the last minute, instead of "0 min. ago". A long site name in a Recent
-  row now gives way, losing its start, instead of pushing the time off the
-  row: the time is what tells two tabs on one page apart.
+- The outbox books its next wakeup as soon as it claims a job, so a process
+  kill between the claim and the end of the drain cannot strand a job under a
+  lease with no alarm. A handler that cancels itself now fails its job instead
+  of being retried to the attempt limit.
+- The address editor rejects ports outside 1–65535 before navigation,
+  including scheme-less home addresses and bracketed IPv6, instead of
+  offering an address that cannot be opened.
+- Failed Nogon and Karakeep searches offer Retry without changing the query;
+  rejected credentials and unreadable answers offer Settings directly.
+- A killed credential write no longer leaves an orphan temporary file behind,
+  and two concurrent writes to one credential cannot interleave their bytes
+  into an unreadable ciphertext.
+- A report's trimmed address no longer keeps a bare trailing slash, so the
+  preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
@@ -381,6 +398,10 @@ All notable changes to this project are documented here. The format follows
   thread; flow updates may repeat that work. Finished captures and reports
   drop the address with their payload; failed and waiting rows keep it
   for their retry.
+- Recent and Home's Continue card say "Just now" for a page used within
+  the last minute, instead of "0 min. ago". A long site name in a Recent
+  row now gives way, losing its start, instead of pushing the time off the
+  row: the time is what tells two tabs on one page apart.
 - The site-report service refuses JSON nested deeper than 32 levels on
   every Python. It used to rely on Python's recursion limit, which
   Python 3.15 no longer reaches, so CI on the new runner image failed.

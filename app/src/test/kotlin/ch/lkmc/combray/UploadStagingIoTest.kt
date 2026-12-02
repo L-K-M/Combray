@@ -90,7 +90,7 @@ class UploadStagingIoTest {
     fun aProviderFailureIsRedactedAndDoesNotDeleteAnEarlierPick() = runBlocking {
         staging.clear()
         val earlier = File(stagedPaths(listOf(uri)).single())
-        provider.failure = IllegalStateException(PRIVATE_DETAIL, IllegalArgumentException(PRIVATE_CAUSE))
+        provider.openFailure = IllegalStateException(PRIVATE_DETAIL, IllegalArgumentException(PRIVATE_CAUSE))
         ShadowLog.clear()
 
         assertEquals(UploadStaging.Staged.Unreadable, staging.stage(listOf(uri)))
@@ -105,11 +105,25 @@ class UploadStagingIoTest {
         }
     }
 
+    /** A provider that cannot answer the name query still serves the stream: stage it anyway. */
+    @Test
+    fun aProviderThatCannotNameAFileStillStagesIt() = runBlocking {
+        provider.failure = IllegalStateException(PRIVATE_DETAIL)
+        ShadowLog.clear()
+
+        val paths = stagedPaths(listOf(uri))
+        assertEquals("upload", File(paths.single()).name)
+        assertEquals("Synthetic attachment", File(paths.single()).readText())
+        // The name failure is silent by design: it is not a staging failure to report.
+        assertEquals(0, ShadowLog.getLogsForTag("CombrayUpload").size)
+    }
+
     private suspend fun stagedPaths(uris: List<Uri>): List<String> =
         (staging.stage(uris) as UploadStaging.Staged.Files).paths
 
     private class PickedFileProvider(private val source: File) : ContentProvider() {
         var failure: RuntimeException? = null
+        var openFailure: RuntimeException? = null
 
         override fun onCreate() = true
         override fun getType(uri: Uri) = "text/plain"
@@ -128,8 +142,10 @@ class UploadStagingIoTest {
             }
         }
 
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-            ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            openFailure?.let { throw it }
+            return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0

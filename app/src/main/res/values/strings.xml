@@ -19,6 +19,7 @@
     <string name="action_reader_view">Reader view</string>
     <string name="action_leave_reader_view">Leave reader view</string>
     <string name="action_show_page">Show the page</string>
+    <string name="reader_copy_link">Copy link</string>
     <string name="reader_loading">Preparing reader view…</string>
     <string name="reader_unavailable">Reader view found no article on this page.</string>
     <string name="reader_truncated">The article continues on the page: reader view shows only its first part.</string>
@@ -166,6 +167,7 @@
 
     <!-- Notices and states -->
     <string name="notice_tab_closed">Tab closed</string>
+    <string name="notice_tab_closed_named">%1$s closed</string>
     <string name="notice_address_not_opened">Combray could not open this address.</string>
     <string name="notice_opened_in_background">Opened in background</string>
     <string name="action_show">Show</string>
