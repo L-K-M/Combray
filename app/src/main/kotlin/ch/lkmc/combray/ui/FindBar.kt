@@ -67,9 +67,12 @@ fun FindBar(state: FindState, onFind: (String, FindStep) -> Unit, onClose: () ->
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
-    // The field owns focus while the bar is open. Request it once the field is placed (a
+    // The field owns focus while the bar is open. Request it once the field is first placed (a
     // composition-time request can precede attachment), and again when the keyboard hides, so
-    // hardware keys still land in the query instead of going nowhere.
+    // hardware keys still land in the query instead of going nowhere. Only the first placement:
+    // the bar moves with every keyboard frame, and a later placement must not pull focus back
+    // from Previous, Next or Close.
+    var focusOnPlacement by remember { mutableStateOf(true) }
     LaunchedEffect(imeVisible) {
         if (!imeVisible) focus.requestFocus()
     }
@@ -94,7 +97,12 @@ fun FindBar(state: FindState, onFind: (String, FindStep) -> Unit, onClose: () ->
                 label = { Text(stringResource(R.string.action_find_in_page), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { ask(query, FindStep.NEXT) }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).focusRequester(focus).onPlaced { focus.requestFocus() },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).focusRequester(focus).onPlaced {
+                    if (focusOnPlacement) {
+                        focusOnPlacement = false
+                        focus.requestFocus()
+                    }
+                },
             )
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A live region: TalkBack announces each new position or "No matches".
