@@ -102,10 +102,12 @@ private const val TABULAR_FIGURES = "tnum"
 /**
  * Reader view's type scale. The article's own words (title, headings, body, quotes and list
  * items) are set in the system serif, Noto Serif, so nothing is bundled; site, byline, captions
- * and code keep the app's type. Headings never fall below the body size.
+ * and code keep the app's type. Headings never fall below the body size, and the title is never
+ * lighter than a heading: Noto Serif has only regular and bold, so a Medium title printed regular
+ * under the page's own bold section headings.
  */
 internal object ReaderType {
-    val title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp)
+    val title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp)
     val body = TextStyle(
         fontFamily = FontFamily.Serif,
         fontSize = 18.sp,

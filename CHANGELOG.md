@@ -395,6 +395,9 @@ All notable changes to this project are documented here. The format follows
 - Integration fixtures reserve unreachable loopback ports until test cleanup,
   so another listener cannot turn an offline test into a real HTTP request.
   Their connect waits are bounded separately from response reads.
+- Reader view's article title is bold: it printed regular, lighter than the
+  article's own section headings, because the system serif has no medium
+  weight.
 - Malformed engine events and failed shared-link/file operations log exception
   classes, not diagnostic values that can quote private input.
 - Settings no longer decodes whole job payloads (up to 256 KiB of

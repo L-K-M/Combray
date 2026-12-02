@@ -20,4 +20,15 @@ class ReaderTypeTest {
         }
         assertTrue("the title is smaller than h1", ReaderType.title.fontSize > ReaderType.heading(1).fontSize)
     }
+
+    @Test
+    fun theTitleIsNeverLighterThanAHeading() {
+        // The system serif has regular and bold only: a lighter weight than a heading's can print
+        // the title regular under bold headings.
+        val title = ReaderType.title.fontWeight!!
+        for (level in 1..6) {
+            val heading = ReaderType.heading(level).fontWeight!!
+            assertTrue("the title ($title) is lighter than h$level ($heading)", title >= heading)
+        }
+    }
 }
