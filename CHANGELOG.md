@@ -424,6 +424,9 @@ All notable changes to this project are documented here. The format follows
 - The report service drops old hourly rate-limit windows without scanning
   them on every report. It also syncs a new database's directory entry
   where supported, reducing the risk of losing that entry after power loss.
+- Home's dock shows Recent in the same style and colour as Nogon, Karakeep
+  and Menu beside it. The Continue label no longer has a rule under it that
+  Quick links lacks, and Edit and Add link line up with the labels.
 - The messages shown when the engine is missing, failed or starting, and the
   page-crashed message with its Reload button, can no longer run off a small
   screen at large font sizes: they scroll instead. Address sheets identify
