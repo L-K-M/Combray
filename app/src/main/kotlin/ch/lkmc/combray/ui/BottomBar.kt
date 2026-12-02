@@ -137,6 +137,9 @@ fun BottomBar(
     val swipeEnabled = editorMode == AddressEditorMode.IDLE
     val swipeTab by rememberUpdatedState(onSwipeTab)
     var swipeProgress by remember(tab?.id, swipeEnabled) { mutableFloatStateOf(0f) }
+    // One tick as the drag reaches the switch threshold, not on every move.
+    var swipeThresholdReached by remember(tab?.id, swipeEnabled) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     val previewDistance = with(LocalDensity.current) { TAB_SWIPE_PREVIEW_DISTANCE.toPx() }
     val swipeOffset by animateFloatAsState(
         targetValue = swipeProgress * previewDistance,
@@ -170,6 +173,11 @@ fun BottomBar(
 
                     // The controls follow the thumb, but the gesture's coordinates stay fixed.
                     swipeProgress = (distance.x / swipeDistance).coerceIn(-1f, 1f)
+                    val reached = abs(swipeProgress) >= 1f
+                    if (reached && !swipeThresholdReached) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    swipeThresholdReached = reached
                     // Cancel the button's click, but switch only on release, never cancellation.
                     change.consume()
                     if (change.pressed) continue
@@ -183,6 +191,7 @@ fun BottomBar(
             } finally {
                 // Also clear a cancelled gesture or one interrupted by another tab or editing.
                 swipeProgress = 0f
+                swipeThresholdReached = false
             }
         }
     }
