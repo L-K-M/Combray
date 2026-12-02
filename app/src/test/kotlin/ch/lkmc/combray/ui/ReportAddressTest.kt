@@ -15,14 +15,34 @@ class ReportAddressTest {
         assertEquals("https://example.org/a", ReportAddress.siteAndPath("https://example.org/a#part?not=query"))
         assertEquals("http://[2001:db8::1]:8080/p", ReportAddress.siteAndPath("http://[2001:db8::1]:8080/p?q"))
         assertEquals("file:///sdcard/page.html", ReportAddress.siteAndPath("file:///sdcard/page.html#top"))
+        // A file: URL's root is its slash; dropping it would name a different, unusable path.
+        assertEquals("file:///", ReportAddress.siteAndPath("file:///"))
+        assertEquals("file://localhost/", ReportAddress.siteAndPath("file://localhost/"))
+        // Only http(s) read a bare slash as the site; another scheme keeps its root.
+        assertEquals("content://example.org/", ReportAddress.siteAndPath("content://example.org/"))
+        // A bare "/" is the directory, not a path: it trims away like no path at all.
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org"))
+        // A real path keeps its trailing slash.
+        assertEquals("https://example.org/a/", ReportAddress.siteAndPath("https://example.org/a/"))
     }
 
     /** Outside the query and fragment, a code can sit in the user information or a path parameter. */
     @Test
     fun trimmingRemovesUserInformationAndPathParameters() {
         assertEquals("https://example.org/a/cart", ReportAddress.siteAndPath("https://example.org/a;v=1/cart;jsessionid=8F3A?item=2"))
-        assertEquals("https://example.org/", ReportAddress.siteAndPath("https://user:pass@example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://user:pass@example.org/"))
         assertEquals("https://example.org:8443", ReportAddress.siteAndPath("https://user@example.org:8443"))
+    }
+
+    /** The service treats a bare host's slash as the same site, so both spellings trim alike. */
+    @Test
+    fun aBareHostsTrailingSlashTrimsAway() {
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org/"))
+        assertEquals("https://example.org", ReportAddress.siteAndPath("https://example.org"))
+        assertEquals("http://example.org:8080", ReportAddress.siteAndPath("http://example.org:8080/"))
+        // A real path keeps its trailing slash: it names a different resource.
+        assertEquals("https://example.org/a/", ReportAddress.siteAndPath("https://example.org/a/"))
     }
 
     @Test
