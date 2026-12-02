@@ -187,9 +187,11 @@ class HomeTest {
         open(Device.GREEN)
         device.browser.closeTab(device.browser.browserState.value.activeTab!!.id)
         device.awaitState { it.activeTab == null }
-        awaitText("Tab closed")
+        // "Tab closed", or "<title> closed" when the page has a usable title.
+        val closeNotice = hasText(" closed", substring = true)
+        compose.waitUntilAtLeastOneExists(closeNotice, Device.LOAD_TIMEOUT_MS)
         val tile = awaitTile("Shortcut").getUnclippedBoundsInRoot()
-        val notice = compose.onNodeWithText("Tab closed").getUnclippedBoundsInRoot()
+        val notice = compose.onNode(closeNotice).getUnclippedBoundsInRoot()
         assertTrue("a close notice must not cover a Home destination", tile.bottom <= notice.top)
     }
 
