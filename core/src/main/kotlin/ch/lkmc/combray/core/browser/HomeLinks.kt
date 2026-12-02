@@ -89,13 +89,20 @@ class HomeLinks(
         combine(dao.observePins(), dao.observeHiddenSites(), frequent) { pins, hidden, sites ->
             val hiddenSites = hidden.map { it.site }
             val suppressed = pins.mapTo(HashSet()) { it.site } + hiddenSites
+            // Pins first in the user's order; only sites that can still fill a tile are mapped.
+            // The ranking is unbounded by design, so laziness here keeps a large retained history
+            // from allocating thousands of discarded tiles on every emission and cutoff tick.
+            val automatic = (HOME_LINK_LIMIT - pins.size).coerceAtLeast(0)
             val links = pins.map { it.toLink() } +
-                sites.filter { it.site !in suppressed }
+                sites.asSequence()
+                    .filter { it.site !in suppressed }
+                    .take(automatic)
                     .map { HomeLink(id = it.site, site = it.site, url = it.url, title = null, pinId = null) }
+                    .toList()
             HomeLinksState(
                 pins = pins.map { HomePin(it.id, it.url, it.title, it.position) },
                 hiddenSites = hiddenSites,
-                links = links.take(HOME_LINK_LIMIT),
+                links = links,
             )
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
