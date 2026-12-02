@@ -213,6 +213,8 @@ All notable changes to this project are documented here. The format follows
 - The dark scheme's lowest container sits above the charcoal surface instead
   of below it, and the launch window shows the emblem on the launcher
   artwork's pine tile, so the splash reads as the icon in light and dark.
+- Typing in a page field no longer makes the browser re-read its tab state
+  from the database on every keystroke; only the caret is updated.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 
