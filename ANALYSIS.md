@@ -273,6 +273,12 @@ entries are on main; the open ones are not claims about main.
 - #378 `codex/outbox-claim-wakeup`: the outbox books the claim's lease
   deadline at claim time, and a handler that cancels itself fails its job
   instead of being retried to the attempt limit. Tests: `OutboxTest`. Merged.
+  The claim-time booking was removed again on 2 December 2026: it replaced
+  the running outbox worker, so a background drain cancelled its own request
+  (device `SaveTest`, `ReportTest` and `ProcessDeathTest` timed out, and a
+  lost answer produced two bookmarks). WorkManager reruns a worker the
+  process lost; a foreground drain killed mid-job still waits for the next
+  kick or the lease to lapse.
 - #381 `codex/upload-name-guard`: a provider that throws from the name query
   but serves the stream still stages under the fallback name. Tests:
   `UploadStagingCleanupTest`. Closed as superseded by #384.
