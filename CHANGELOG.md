@@ -411,6 +411,10 @@ All notable changes to this project are documented here. The format follows
   thread; flow updates may repeat that work. Finished captures and reports
   drop the address with their payload; failed and waiting rows keep it
   for their retry.
+- Recent and Home's Continue card say "Just now" for a page used within
+  the last minute, instead of "0 min. ago". A long site name in a Recent
+  row now gives way, losing its start, instead of pushing the time off the
+  row: the time is what tells two tabs on one page apart.
 - The site-report service refuses JSON nested deeper than 32 levels on
   every Python. It used to rely on Python's recursion limit, which
   Python 3.15 no longer reaches, so CI on the new runner image failed.
