@@ -1,5 +1,6 @@
 package ch.lkmc.combray
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -133,6 +134,24 @@ class ReaderTest {
     }
 
     @Test
+    fun leavingReaderViewLeavesThePageLoaded() {
+        openReader(Fixtures.ARTICLE, ARTICLE_TITLE)
+        device.browser.closeReader()
+        device.awaitState { it.reader == null }
+        // Readability reads a clone of the page, and Servo reports "head parsed" for the page when
+        // the clone's body is built. The tab must not take that for a load nothing will finish:
+        // no endless progress line, and Reader view rather than Stop in the address.
+        val until = SystemClock.uptimeMillis() + LATE_REPORT_WATCH_MS
+        while (SystemClock.uptimeMillis() < until) {
+            device.idle()
+            assertFalse(device.browser.browserState.value.activeTab!!.loading)
+            Thread.sleep(LATE_REPORT_POLL_MS)
+        }
+        compose.onNodeWithContentDescription(READER_VIEW).assertIsDisplayed()
+        compose.onNodeWithContentDescription(STOP_LOADING).assertDoesNotExist()
+    }
+
+    @Test
     fun aPageWithoutAnArticleSaysSoAndShowsThePageAgain() {
         assertTrue(openReader(Fixtures.EMPTY, "EMPTY") is ReaderState.Unavailable)
         compose.onNodeWithText("Show the page").performClick()
@@ -174,5 +193,9 @@ class ReaderTest {
         const val ARTICLE_TITLE = "ARTICLE"
         const val NEW_TAB = "New tab"
         const val SWIPE_DURATION_MS = 600L
+        const val READER_VIEW = "Reader view"
+        const val STOP_LOADING = "Stop loading"
+        const val LATE_REPORT_WATCH_MS = 1_500L
+        const val LATE_REPORT_POLL_MS = 100L
     }
 }

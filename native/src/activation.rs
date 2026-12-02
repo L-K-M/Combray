@@ -112,6 +112,51 @@ impl OpeningTap {
     }
 }
 
+/// The latest tap or key press that may authorize a page to hand a link to another app.
+/// The document is part of the authorization: a replacement page must not inherit it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct UserActivation {
+    tab: i64,
+    document: Option<u64>,
+    at: Option<Instant>,
+}
+
+impl UserActivation {
+    pub(crate) fn record(&mut self, tab: i64, document: Option<u64>, at: Instant) {
+        self.tab = tab;
+        self.document = document;
+        self.at = Some(at);
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn tab(&self) -> Option<i64> {
+        self.at.map(|_| self.tab)
+    }
+
+    /// Uses the activation once if it is recent, in a visible allowed tab. The caller supplies
+    /// that tab's current document so a replaced document cannot spend an older tap.
+    pub(crate) fn take(
+        &mut self,
+        tabs: &[i64],
+        active: Option<i64>,
+        current_document: Option<u64>,
+        now: Instant,
+        window: Duration,
+    ) -> Option<Instant> {
+        let at = self.at?;
+        let recent = active.is_some_and(|shown| tabs.contains(&shown))
+            && tabs.contains(&self.tab)
+            && self.document.is_some()
+            && self.document == current_document
+            && now.saturating_duration_since(at) <= window;
+        if !recent {
+            return None;
+        }
+        self.at = None;
+        Some(at)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +190,31 @@ mod tests {
     fn a_tab_no_tap_opened_has_no_tap_to_use() {
         let mut tap = OpeningTap::default();
         assert!(!tap.take(Instant::now(), WINDOW));
+    }
+
+    #[test]
+    fn an_activation_cannot_cross_a_document_replacement() {
+        let tapped = Instant::now();
+        let mut activation = UserActivation::default();
+        activation.record(1, Some(7), tapped);
+
+        assert!(
+            activation
+                .take(&[1], Some(1), Some(7), tapped, WINDOW)
+                .is_some()
+        );
+
+        activation.record(1, Some(7), tapped);
+        assert!(
+            activation
+                .take(&[1], Some(1), Some(8), tapped, WINDOW)
+                .is_none()
+        );
+        assert!(
+            activation
+                .take(&[1], Some(1), None, tapped, WINDOW)
+                .is_none()
+        );
     }
 
     #[test]
