@@ -204,8 +204,9 @@ fun BottomBar(
             ) {
                 // Null, blank or home: the dock, not browsing controls. One full-width search
                 // affordance; labeled actions for the two services, +, Recent and More. The
-                // browsing bar's disabled Back/Save/Share have no place here.
-                val home = tab?.url == null
+                // browsing bar's disabled Back/Save/Share have no place here. A tab with a
+                // renderer but no committed address yet (a page-opened window) is a page.
+                val home = tab == null || tab.isHome
                 // Home's search editor shares the address editor, which leaves composition with
                 // the bar's home slot on a tab switch: its draft would be dropped with it. The
                 // holder keeps the editor's saveable state for when home returns.
