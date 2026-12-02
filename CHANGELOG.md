@@ -366,6 +366,9 @@ All notable changes to this project are documented here. The format follows
   preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
+- An unexpected Nogon or Karakeep read failure now stops the search progress
+  indicator and allows the next query to recover, without exposing exception
+  details.
 - Pages that support both color schemes get dark default colors in Dark,
   and new tabs stay dark while waiting for their first page to paint.
 - FUTO Keyboard can show each letter in a new rich-text comment editor
