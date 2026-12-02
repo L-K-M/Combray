@@ -20,6 +20,8 @@
     <string name="action_leave_reader_view">Leave reader view</string>
     <string name="action_show_page">Show the page</string>
     <string name="reader_copy_link">Copy link</string>
+    <string name="action_contents">Contents</string>
+    <string name="reader_contents_title">Contents</string>
     <string name="reader_loading">Preparing reader view…</string>
     <string name="reader_unavailable">Reader view found no article on this page.</string>
     <string name="reader_truncated">The article continues on the page: reader view shows only its first part.</string>
@@ -161,6 +163,8 @@
     <string name="recent_show_matching">Show matching recent pages</string>
     <string name="recent_today">Today</string>
     <string name="recent_yesterday">Yesterday</string>
+    <!-- When a tab or page was last used, for anything within the last minute. -->
+    <string name="time_just_now">Just now</string>
     <string name="recent_new_tab_row">New tab</string>
 
     <!-- Notices and states -->

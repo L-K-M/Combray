@@ -922,13 +922,18 @@ class BrowserCoordinator(
                     it.copy(keyboard = request, editorCaret = EditorCaret(PageRef(event.view, event.document), event.context, event.caret))
                 }
             }
-            is EngineEvent.ImeCaretChanged -> view(event.view)?.takeIf { it.nativeTab == selectedNative }?.let {
-                state.update { current ->
-                    val field = current.editorCaret
-                    if (field?.page == PageRef(event.view, event.document) && field.context == event.context) {
-                        current.copy(editorCaret = field.copy(position = event.caret))
-                    } else current
+            is EngineEvent.ImeCaretChanged -> {
+                view(event.view)?.takeIf { it.nativeTab == selectedNative }?.let {
+                    state.update { current ->
+                        val field = current.editorCaret
+                        if (field?.page == PageRef(event.view, event.document) && field.context == event.context) {
+                            current.copy(editorCaret = field.copy(position = event.caret))
+                        } else current
+                    }
                 }
+                // Arrives with every keystroke in a page field and changes only the caret, nothing
+                // publish() reads: skip its Room reads, which would queue ahead of user commands.
+                return@submit
             }
             is EngineEvent.ImeHidden -> view(event.view)?.takeIf { it.nativeTab == selectedNative }?.let {
                 keyboardOwner = null
