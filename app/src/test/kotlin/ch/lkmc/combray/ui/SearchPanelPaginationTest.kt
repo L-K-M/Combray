@@ -25,6 +25,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,42 @@ class SearchPanelPaginationTest {
         compose.onNodeWithText("Alpha").assertExists()
         compose.onNodeWithText("Beta").assertExists()
         compose.onNodeWithText("Could not reach Karakeep (network).").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedDefaultListCanBeRetriedWithoutAddingAQuery() {
+        compose.setContent {
+            CombrayTheme {
+                Column(Modifier.fillMaxSize()) {
+                    KarakeepPanelContent(service.value, "", ::read, {}, {})
+                }
+            }
+        }
+        request(0)
+        answer(0, KarakeepRead.Unreachable("network"))
+
+        compose.onNodeWithText(RETRY).performClick()
+        assertEquals("", request(1).page.query)
+        assertEquals(null, request(1).page.cursor)
+        answer(1, page("Alpha", null))
+        compose.onNodeWithText("Alpha").assertExists()
+    }
+
+    @Test
+    fun anUnauthorizedBookmarkReadOffersSettings() {
+        var opened = false
+        compose.setContent {
+            CombrayTheme {
+                Column(Modifier.fillMaxSize()) {
+                    KarakeepPanelContent(service.value, "", ::read, {}, { opened = true })
+                }
+            }
+        }
+        request(0)
+        answer(0, KarakeepRead.Unauthorized)
+
+        compose.onNodeWithText(SETTINGS).performClick()
+        assertTrue(opened)
     }
 
     @Test
@@ -199,6 +236,8 @@ class SearchPanelPaginationTest {
 
     private companion object {
         const val MORE = "More results"
+        const val RETRY = "Retry"
+        const val SETTINGS = "Settings"
         val SERVICE = ServiceEntity(ServiceKind.KARAKEEP, "https://keep.example", "keep", 1, false, 0)
     }
 }
