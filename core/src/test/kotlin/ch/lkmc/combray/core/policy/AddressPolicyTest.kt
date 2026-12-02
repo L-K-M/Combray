@@ -252,8 +252,42 @@ class AddressPolicyTest {
     @Test
     fun pastedAddressesWithSpacesStayAddresses() {
         navigates("https://example.org/a b", "https://example.org/a%20b")
+        // A pasted link can carry any whitespace, not only a literal space.
+        navigates("https://example.org/a\tb", "https://example.org/a%20b")
+        navigates("https://example.org/a\nb", "https://example.org/a%20b")
+        navigates("https://example.org/a\u00A0b", "https://example.org/a%20b")
         assertEquals(AddressDecision.Rejected(RejectReason.EMBEDDED_CREDENTIALS), primary("https://user:secret@example.org/a b"))
         assertEquals(AddressDecision.Rejected(RejectReason.UNSUPPORTED_SCHEME), primary("javascript: alert(1)"))
+    }
+
+    @Test
+    fun outOfRangePortsAreMalformedAddresses() {
+        for (input in listOf(
+            "example.org:99999",
+            "https://example.org:99999",
+            "http://example.org:65536/x",
+            "[::1]:99999",
+            "nas:123456",
+            "example.org:655356/path",
+            // A digit run that overflows Int is still out of range.
+            "example.org:9999999",
+            "https://example.org:99999999999999999999",
+        )) {
+            val interpretation = AddressPolicy.interpret(input)
+            assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), interpretation.primary)
+            assertNull(input, interpretation.alternative)
+        }
+        // A port in range is still an address, and a non-numeric suffix is not a port at all.
+        navigates("example.org:65535", "https://example.org:65535")
+        navigates("https://example.org:65535", "https://example.org:65535")
+    }
+
+    @Test
+    fun multiWordQueriesThatMentionAPortStillSearch() {
+        // A sentence that happens to contain host:port is a search, not a malformed address.
+        for (input in listOf("go to example.org:99999", "dilution 1:1000000", "fix port 70000 please:65536")) {
+            searches(input)
+        }
     }
 
     @Test
@@ -261,6 +295,42 @@ class AddressPolicyTest {
         assertEquals(AddressDecision.Rejected(RejectReason.EMPTY), primary("   "))
         assertEquals(AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), primary("https://"))
         assertNull(AddressPolicy.interpret("https://").alternative)
+    }
+
+    @Test
+    fun impossiblePortsAreRejectedInsteadOfOfferedForNavigation() {
+        val invalid = listOf(
+            "https://example.org:0/",
+            "http://example.org:65536/",
+            "https://example.org:99999/",
+            "https://example.org:123456/",
+            "http://localhost:0/",
+            "http://[::1]:65536/",
+            "example.org:0",
+            "localhost:65536",
+            "keep.lan:99999/path",
+            "[::1]:65536/",
+        )
+        for (input in invalid) {
+            assertEquals(input, AddressDecision.Rejected(RejectReason.MALFORMED_ADDRESS), primary(input))
+            assertNull(input, AddressPolicy.interpret(input).alternative)
+        }
+    }
+
+    @Test
+    fun validPortBoundariesAndIpv6PortsStillNavigate() {
+        for (input in listOf(
+            "https://example.org:1/",
+            "https://example.org:65535/",
+            "https://example.org:/",
+            "http://localhost:8080/",
+            "https://[::1]:8443/path",
+            "example.org:1",
+            "localhost:65535",
+            "[::1]:443/path",
+        )) {
+            assertTrue(input, primary(input) is AddressDecision.Navigate)
+        }
     }
 
     @Test
