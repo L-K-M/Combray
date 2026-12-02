@@ -58,10 +58,10 @@ class OutboxDispatcher(
                 claimFailed = true
                 val claim = step { outbox.claim(owner, leaseMs).also { claimFailed = false } } ?: break
                 processed++
-                // A kill between this claim and the drain's finally must still leave an alarm
-                // behind: the lease deadline is the latest a crashed claimant can hold the job.
-                // The finally below books the real next due time once the drain gets there.
-                step { scheduler.schedule(claim.job.leaseUntil) }
+                // No wakeup is booked here. The background drain runs inside the outbox's unique
+                // WorkManager job, and a booking replaces that job, cancelling this handler
+                // mid-request. WorkManager reruns a worker the process lost, and the finally
+                // below books the next due time once the drain is done.
                 // dispatch() already turns a throwing handler into a Rejected; the step guard
                 // covers anything that escapes it, mapped to the honest ambiguous result.
                 val result = step { dispatch(claim) } ?: DispatchResult.Retry("dispatch_failed")
