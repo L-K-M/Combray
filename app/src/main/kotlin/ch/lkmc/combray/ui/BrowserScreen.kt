@@ -287,7 +287,10 @@ fun BrowserScreen(
                 is Notice.TabClosed -> {
                     // A newer close replaces the last Undo instead of queuing behind it.
                     snackbar.currentSnackbarData?.dismiss()
-                    val result = snackbar.showSnackbar(closedMessage, actionLabel = undo, duration = SnackbarDuration.Short)
+                    // Name the page when it has a usable title; an untitled tab keeps the short form.
+                    val message = closedTabTitle(notice.title)?.let { resources.getString(R.string.notice_tab_closed_named, it) }
+                        ?: closedMessage
+                    val result = snackbar.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
                     if (result == SnackbarResult.ActionPerformed) browser.reopenTab(notice.tabId, notice.undoFocus)
                 }
                 is Notice.Problem -> snackbar.showSnackbar(notice.message)
