@@ -375,6 +375,8 @@ All notable changes to this project are documented here. The format follows
   before Space commits the word. The keyboard receives the real initial
   caret instead of an unknown position.
 
+- Page info scrolls, so a long address can be read to its end at large
+  font sizes, and the connection details below it stay reachable.
 - Pages that lay out their main column with CSS subgrid
   (`grid-template-columns: subgrid`) fit the screen again: the column
   now follows the parent grid's columns and line names instead of
