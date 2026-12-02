@@ -101,12 +101,8 @@ internal fun HomeScreen(
     val showFrequent by settings.homeFrequentSites.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var options by remember { mutableStateOf<HomeLink?>(null) }
 
-    if (current == null) {
-        // The dock stays usable; an empty-looking body must not move its targets on first load.
-        Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { }
-        return
-    }
-
+    // Paint the wordmark, heading and dock at once, before the links answer: an empty-looking
+    // body would move the dock's targets on every cold start.
     HomeContent(
         links = displayed.filter { showFrequent == HomeSectionVisibility.SHOWN || it.pinId != null },
         continued = continued.takeIf { showContinue == HomeSectionVisibility.SHOWN },
@@ -119,7 +115,7 @@ internal fun HomeScreen(
     )
 
     // A removed or forgotten link cannot stay actionable in an already-open menu.
-    val selected = options?.let { old -> current.links.firstOrNull { it.id == old.id && it.url == old.url } }
+    val selected = options?.let { old -> current?.links?.firstOrNull { it.id == old.id && it.url == old.url } }
     if (selected != null) {
         HomeLinkOptions(
             link = selected,
@@ -181,6 +177,11 @@ internal fun HomeContent(
                         TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = HOME_ACTION_TARGET)) { Text(stringResource(R.string.home_edit)) }
                     }
                     if (links.isEmpty()) {
+                        Text(
+                            stringResource(R.string.home_no_pins),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = HOME_ACTION_TARGET)) { Text(stringResource(R.string.home_add_link)) }
                     } else {
                         QuickLinks(links, onOpenUrl, onOptions)
