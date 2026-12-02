@@ -138,6 +138,9 @@ fun BottomBar(
     val swipeEnabled = editorMode == AddressEditorMode.IDLE
     val swipeTab by rememberUpdatedState(onSwipeTab)
     var swipeProgress by remember(tab?.id, swipeEnabled) { mutableFloatStateOf(0f) }
+    // One tick as the drag reaches the switch threshold, not on every move.
+    var swipeThresholdReached by remember(tab?.id, swipeEnabled) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     val previewDistance = with(LocalDensity.current) { TAB_SWIPE_PREVIEW_DISTANCE.toPx() }
     val swipeOffset by animateFloatAsState(
         targetValue = swipeProgress * previewDistance,
@@ -171,6 +174,11 @@ fun BottomBar(
 
                     // The controls follow the thumb, but the gesture's coordinates stay fixed.
                     swipeProgress = (distance.x / swipeDistance).coerceIn(-1f, 1f)
+                    val reached = abs(swipeProgress) >= 1f
+                    if (reached && !swipeThresholdReached) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    swipeThresholdReached = reached
                     // Cancel the button's click, but switch only on release, never cancellation.
                     change.consume()
                     if (change.pressed) continue
@@ -184,6 +192,7 @@ fun BottomBar(
             } finally {
                 // Also clear a cancelled gesture or one interrupted by another tab or editing.
                 swipeProgress = 0f
+                swipeThresholdReached = false
             }
         }
     }
@@ -205,8 +214,9 @@ fun BottomBar(
             ) {
                 // Null, blank or home: the dock, not browsing controls. One full-width search
                 // affordance; labeled actions for the two services, +, Recent and More. The
-                // browsing bar's disabled Back/Save/Share have no place here.
-                val home = tab?.url == null
+                // browsing bar's disabled Back/Save/Share have no place here. A tab with a
+                // renderer but no committed address yet (a page-opened window) is a page.
+                val home = tab == null || tab.isHome
                 // Home's search editor shares the address editor, which leaves composition with
                 // the bar's home slot on a tab switch: its draft would be dropped with it. The
                 // holder keeps the editor's saveable state for when home returns.

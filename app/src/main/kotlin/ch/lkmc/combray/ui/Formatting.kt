@@ -4,14 +4,17 @@ import android.text.format.DateUtils
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import ch.lkmc.combray.R
 import ch.lkmc.combray.core.policy.HostNames
 import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * The host as people read it: Unicode where safe, without "www.". A page without a host is named
@@ -87,8 +90,19 @@ internal enum class PageConnection {
     }
 }
 
+/**
+ * How long ago [time] was: "Just now" within a minute either way (DateUtils' minute resolution
+ * would say "0 min. ago", or "In 0 min." for a clock a little ahead), then "5 min. ago", "2 hr.
+ * ago" and dates.
+ */
+@Composable
+@ReadOnlyComposable
 fun relativeTime(time: Long, now: Long): String =
-    DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    if (abs(now - time) < DateUtils.MINUTE_IN_MILLIS) {
+        stringResource(R.string.time_just_now)
+    } else {
+        DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    }
 
 /**
  * The share's subject: the page's title with its whitespace collapsed (a title's line break
@@ -110,9 +124,9 @@ private val BIDI_CONTROLS = Regex("[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-
 private const val MAX_SHARE_TITLE = 200
 
 /** At most [MAX_SHARE_TITLE] characters plus an ellipsis, never splitting a surrogate pair. */
-private fun capped(title: String): String {
-    if (title.length <= MAX_SHARE_TITLE) return title
-    return title.substring(0, cutAt(title, MAX_SHARE_TITLE)).trimEnd() + "\u2026"
+private fun capped(title: String, max: Int = MAX_SHARE_TITLE): String {
+    if (title.length <= max) return title
+    return title.substring(0, cutAt(title, max)).trimEnd() + "\u2026"
 }
 
 /** Where to cut [text] to at most [max] chars without splitting a surrogate pair. */
@@ -125,9 +139,26 @@ private fun cutAt(text: String, max: Int): Int = when {
 /** What a share carries: the title as the first line (when there is one), then the address. */
 fun shareText(url: String, title: String?): String =
     listOfNotNull(shareTitle(title), url).joinToString("\n")
+
+/**
+ * The closed tab's name for the Undo snackbar: one line, no bidi overrides, at most
+ * [MAX_CLOSED_TAB_CHARS] characters plus an ellipsis, or null when it has nothing usable. A page
+ * chooses its title, so it is bounded before it is shown as the app's own confirmation.
+ */
+internal fun closedTabTitle(title: String?): String? =
+    title?.replace(BIDI_CONTROLS, "")?.replace(TITLE_WHITESPACE, " ")?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { capped(it, MAX_CLOSED_TAB_CHARS) }
+
+/** Long enough to name an article, short enough to keep an Undo snackbar on one line. */
+private const val MAX_CLOSED_TAB_CHARS = 120
+
 /** The letter on a Recent row's site tile: the host's first letter or digit, upper case. */
 internal fun monogram(url: String?): String {
     if (url == null) return NEW_TAB_MONOGRAM
+
+    // A page without a host is a document, not a site: a neutral glyph, never a scheme
+    // letter that reads as site identity. A blob: page keeps its maker's initial.
+    if (HostNames.of(url) == null) return NO_LETTER_MONOGRAM
 
     val host = displayHost(url)
     var index = 0

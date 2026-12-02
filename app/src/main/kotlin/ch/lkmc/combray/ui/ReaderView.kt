@@ -1,9 +1,14 @@
 package ch.lkmc.combray.ui
 
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,11 +27,15 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -71,6 +82,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -91,16 +103,23 @@ private val QUOTE_BAR_WIDTH = 3.dp
 /** A numbered item's number and the gap after it, like a browser's 40px list indent at 16px. */
 private const val ORDINAL_GUTTER_EMS = 2.5f
 private val ORDINAL_GAP = 8.dp
+/** The LazyColumn items before the article's blocks: the show-page bar, then the header. */
+private const val READER_BLOCK_OFFSET = 2
+/** How far each outline level indents, and the cap that keeps deep headings reachable. */
+private const val OUTLINE_INDENT_STEP = 12
+private const val OUTLINE_INDENT_MAX = 36
 /** OpenType tabular figures: every digit has one width, so the numbers of a list line up. */
 private const val TABULAR_FIGURES = "tnum"
 
 /**
  * Reader view's type scale. The article's own words (title, headings, body, quotes and list
  * items) are set in the system serif, Noto Serif, so nothing is bundled; site, byline, captions
- * and code keep the app's type. Headings never fall below the body size.
+ * and code keep the app's type. Headings never fall below the body size, and the title is never
+ * lighter than a heading: Noto Serif has only regular and bold, so a Medium title printed regular
+ * under the page's own bold section headings.
  */
 internal object ReaderType {
-    val title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp)
+    val title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp)
     val body = TextStyle(
         fontFamily = FontFamily.Serif,
         fontSize = 18.sp,
@@ -119,6 +138,22 @@ internal object ReaderType {
         else -> minorHeading
     }
 }
+
+/** One entry of Reader view's contents sheet: where the heading is and how it reads. */
+internal data class ReaderOutlineEntry(val itemIndex: Int, val level: Int, val text: String)
+
+/**
+ * The article's headings with their position in Reader view's list, in reading order. Only
+ * headings with visible text qualify, and the index counts the two fixed items above the blocks,
+ * so tapping an entry scrolls to the heading itself rather than to the block before it.
+ */
+internal fun readerOutline(article: Article): List<ReaderOutlineEntry> =
+    article.blocks.mapIndexedNotNull { index, block ->
+        if (block.kind != BlockKind.HEADING) return@mapIndexedNotNull null
+        val text = block.spans.joinToString(separator = "") { it.text }.trim()
+        if (text.isEmpty()) return@mapIndexedNotNull null
+        ReaderOutlineEntry(READER_BLOCK_OFFSET + index, block.level, text)
+    }
 
 /**
  * Reader view over the page area: the article as plain text with links, in the app's own type.
@@ -150,7 +185,9 @@ fun ReaderView(
                     LocalLayoutDirection provides direction,
                     LocalDensity provides Density(density.density, density.fontScale * textSize.zoom),
                 ) {
-                    ArticleText(state.article, onOpenLink, onClose, scrollButtonPadding, onScroll)
+                    // The article's own chrome keeps the window density: the reading zoom is for
+                    // the article's words, not for the app's buttons.
+                    ArticleText(state.article, state.url, density, onOpenLink, onClose, scrollButtonPadding, onScroll)
                 }
             }
         }
@@ -158,8 +195,11 @@ fun ReaderView(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun ArticleText(
     article: Article,
+    url: String?,
+    chromeDensity: Density,
     onOpenLink: (String) -> Unit,
     onClose: () -> Unit,
     scrollButtonPadding: PaddingValues,
@@ -167,6 +207,9 @@ private fun ArticleText(
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val outline = remember(article) { readerOutline(article) }
+    var showContents by remember(article) { mutableStateOf(false) }
+    val openContents: (() -> Unit)? = outline.takeIf { it.isNotEmpty() }?.let { { showContents = true } }
     var edge by remember(article) { mutableStateOf<ScrollEdge?>(null) }
     var scrollActivity by remember(article) { mutableIntStateOf(0) }
     val latestOnScroll by rememberUpdatedState(onScroll)
@@ -175,6 +218,13 @@ private fun ArticleText(
     // annotations, and a fresh lambda identity from the screen would invalidate every visible
     // block on each recomposition.
     val openLink = remember { { url: String -> latestOnOpenLink.value(url) } }
+    // The progress line follows the first visible item. snapshotFlow keeps the per-item
+    // change from recomposing the article; the indicator reads the state while it draws.
+    val progress = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(list) {
+        snapshotFlow { readerProgress(list.firstVisibleItemIndex, list.layoutInfo.totalItemsCount) }
+            .collect { progress.floatValue = it }
+    }
     LaunchedEffect(list, article) {
         var previous = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
         var previousViewport = list.layoutInfo.viewportSize
@@ -198,6 +248,12 @@ private fun ArticleText(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // A thin reading-progress line at the top of the article. It reads its state in the
+        // draw phase, so scrolling redraws the line without recomposing the article.
+        LinearProgressIndicator(
+            progress = { progress.floatValue },
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+        )
         // Selectable, so a passage can be copied; links stay tappable inside the selection.
         SelectionContainer {
             LazyColumn(
@@ -206,7 +262,9 @@ private fun ArticleText(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ShowPageBar(onClose) }
+                item {
+                    CompositionLocalProvider(LocalDensity provides chromeDensity) { ShowPageBar(url, onClose, openContents) }
+                }
                 item { ArticleHeader(article) }
                 items(article.blocks) { block -> Block(block, openLink) }
                 if (article.truncated) {
@@ -226,19 +284,102 @@ private fun ArticleText(
                 modifier = Modifier.align(AbsoluteAlignment.BottomLeft).padding(scrollButtonPadding),
             )
         }
+        if (showContents && outline.isNotEmpty()) {
+            ReaderContentsSheet(
+                entries = outline,
+                onJump = { entry ->
+                    showContents = false
+                    scope.launch { list.scrollToItem(entry.itemIndex) }
+                },
+                onDismiss = { showContents = false },
+            )
+        }
     }
 }
 
-/** A visible way back to the page at the top of the article, besides Back and More › Leave reader view. */
+/**
+ * The article's coarse reading progress, 0..1, from the first visible item. Items, not
+ * pixels: scrolling within a paragraph does not move the line, and a long article still gets
+ * a stable position. A one-item article has nowhere to go.
+ */
+internal fun readerProgress(firstVisibleItemIndex: Int, totalItemsCount: Int): Float =
+    if (totalItemsCount <= 1) 0f
+    else (firstVisibleItemIndex.toFloat() / (totalItemsCount - 1)).coerceIn(0f, 1f)
+
+/**
+ * A visible way back to the page at the top of the article, besides Back and More › Leave reader
+ * view, and a way to copy the article's address without leaving the reader.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShowPageBar(onClose: () -> Unit) {
-    // Not part of the article, so a selection to copy leaves it out.
+private fun ShowPageBar(url: String?, onClose: () -> Unit, onContents: (() -> Unit)?) {
+    val context = LocalContext.current
+    val copied = stringResource(R.string.link_copied)
+    val addressLabel = stringResource(R.string.page_info_address)
+    // Not part of the article, so a selection to copy leaves it out. Up to three actions: they
+    // wrap rather than clip on a narrow phone at a large font size.
     DisableSelection {
-        Box(Modifier.articleWidth().padding(top = 8.dp)) {
+        FlowRow(Modifier.articleWidth().padding(top = 8.dp)) {
             TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_show_page))
+            }
+            if (url != null) {
+                TextButton(
+                    onClick = {
+                        // Sensitive-marked like the bar's copy: an article address can carry a
+                        // one-time token, and Android 13+ redacts its preview.
+                        copyAddressToClipboard(context, addressLabel, url)
+                        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+                            Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.reader_copy_link))
+                }
+            }
+            if (onContents != null) {
+                TextButton(onClick = onContents, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_contents))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The article's sections, one tap from its first screen. Rows carry heading semantics and a
+ * bounded visual indent, so a nested outline stays readable on a narrow phone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderContentsSheet(
+    entries: List<ReaderOutlineEntry>,
+    onJump: (ReaderOutlineEntry) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.reader_contents_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
+            )
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                items(entries, key = { it.itemIndex }) { entry ->
+                    ListItem(
+                        headlineContent = {
+                            Text(entry.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(start = (OUTLINE_INDENT_STEP * (entry.level - 1)).coerceAtMost(OUTLINE_INDENT_MAX).dp)
+                            .clickable { onJump(entry) }
+                            .semantics { heading() },
+                        colors = sheetListItemColors(),
+                    )
+                }
             }
         }
     }

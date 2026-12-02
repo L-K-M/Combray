@@ -186,7 +186,9 @@ fun BrowserScreen(
     LaunchedEffect(sheet) { menu.dismiss() }
     val page = tab?.page
     val reloadPull = state.reloadPull?.takeIf { it.page == page }
-    val home = tab?.url == null
+    // A tab with a renderer but no committed address yet (a page-opened window) is a page,
+    // not the internal Home: it gets the browsing bar, and its address arrives with its commit.
+    val home = tab == null || tab.isHome
     val stopHomeInput: () -> Unit = {
         homeMode = AddressEditorMode.IDLE
         // The field keeps its own draft; its launch prefill must not seed a later Home.
@@ -287,7 +289,10 @@ fun BrowserScreen(
                 is Notice.TabClosed -> {
                     // A newer close replaces the last Undo instead of queuing behind it.
                     snackbar.currentSnackbarData?.dismiss()
-                    val result = snackbar.showSnackbar(closedMessage, actionLabel = undo, duration = SnackbarDuration.Short)
+                    // Name the page when it has a usable title; an untitled tab keeps the short form.
+                    val message = closedTabTitle(notice.title)?.let { resources.getString(R.string.notice_tab_closed_named, it) }
+                        ?: closedMessage
+                    val result = snackbar.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
                     if (result == SnackbarResult.ActionPerformed) browser.reopenTab(notice.tabId, notice.undoFocus)
                 }
                 is Notice.Problem -> snackbar.showSnackbar(notice.message)
