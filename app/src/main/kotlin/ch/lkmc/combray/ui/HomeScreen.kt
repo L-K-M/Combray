@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,7 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -101,12 +104,8 @@ internal fun HomeScreen(
     val showFrequent by settings.homeFrequentSites.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var options by remember { mutableStateOf<HomeLink?>(null) }
 
-    if (current == null) {
-        // The dock stays usable; an empty-looking body must not move its targets on first load.
-        Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { }
-        return
-    }
-
+    // Paint the wordmark, heading and dock at once, before the links answer: an empty-looking
+    // body would move the dock's targets on every cold start.
     HomeContent(
         links = displayed.filter { showFrequent == HomeSectionVisibility.SHOWN || it.pinId != null },
         continued = continued.takeIf { showContinue == HomeSectionVisibility.SHOWN },
@@ -119,7 +118,7 @@ internal fun HomeScreen(
     )
 
     // A removed or forgotten link cannot stay actionable in an already-open menu.
-    val selected = options?.let { old -> current.links.firstOrNull { it.id == old.id && it.url == old.url } }
+    val selected = options?.let { old -> current?.links?.firstOrNull { it.id == old.id && it.url == old.url } }
     if (selected != null) {
         HomeLinkOptions(
             link = selected,
@@ -146,6 +145,9 @@ internal fun HomeContent(
     onOptions: (HomeLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A text button's label sits inside its own padding; shifting the button by that much lines
+    // the label, not the padding, up with the column's edge.
+    val buttonInset = ButtonDefaults.TextButtonContentPadding.calculateStartPadding(LocalLayoutDirection.current)
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             val height = maxHeight
@@ -178,10 +180,21 @@ internal fun HomeContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = HOME_ACTION_TARGET)) { Text(stringResource(R.string.home_edit)) }
+                        TextButton(
+                            onClick = onEdit,
+                            modifier = Modifier.heightIn(min = HOME_ACTION_TARGET).offset(x = buttonInset),
+                        ) { Text(stringResource(R.string.home_edit)) }
                     }
                     if (links.isEmpty()) {
-                        TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = HOME_ACTION_TARGET)) { Text(stringResource(R.string.home_add_link)) }
+                        Text(
+                            stringResource(R.string.home_no_pins),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = onAdd,
+                            modifier = Modifier.heightIn(min = HOME_ACTION_TARGET).offset(x = -buttonInset),
+                        ) { Text(stringResource(R.string.home_add_link)) }
                     } else {
                         QuickLinks(links, onOpenUrl, onOptions)
                     }
@@ -203,13 +216,13 @@ private fun ContinueCard(tab: RecentItem.OpenTab, onContinue: (String) -> Unit) 
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A label like Quick links', without a rule of its own: the card is the section.
         Text(
             stringResource(R.string.home_continue),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() },
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Surface(
             onClick = { onContinue(tab.tabId) },
             shape = RoundedCornerShape(12.dp),

@@ -182,14 +182,13 @@ class OutboxTest {
 
         val sent = runBlocking { dispatcher.drain() }
 
-        // Nothing pending: the claim's lease wakeup is booked, then cancelled by the emptied
-        // queue rather than re-booked at the fallback time.
+        // Nothing pending: the wakeup is cancelled, not re-booked at the fallback time.
         assertEquals(1, sent)
-        assertEquals(listOf<Long?>(now + LEASE_MS, null), scheduled)
+        assertEquals(listOf<Long?>(null), scheduled)
     }
 
     @Test
-    fun aClaimBooksItsLeaseWakeupBeforeTheDrainEnds() {
+    fun aDrainBooksNoWakeupWhileAHandlerRuns() {
         enqueue()
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -209,9 +208,10 @@ class OutboxTest {
             val drain = launch { dispatcher.drain() }
             entered.await()
             try {
-                // The claim's lease deadline is booked while the handler is still running, so a
-                // kill here still leaves an alarm behind.
-                assertEquals(listOf<Long?>(now + LEASE_MS), scheduled)
+                // The background drain runs inside the outbox's unique WorkManager job, and a
+                // booking replaces that job: booking here would cancel the running handler
+                // mid-request. The drain books its wakeup only once it is done.
+                assertEquals(emptyList<Long?>(), scheduled)
             } finally {
                 // A failed assertion must not leave the handler suspended and hang the test.
                 release.complete(Unit)
