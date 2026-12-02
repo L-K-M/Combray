@@ -147,6 +147,19 @@ internal fun KarakeepPanelContent(
         if (service == null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_open_settings))
         }
+        when {
+            service == null -> Unit
+            answer == KarakeepRead.Unauthorized || answer == KarakeepRead.Malformed ->
+                TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
+            answer != null && answer !is KarakeepRead.Ok && bookmarks.isEmpty() ->
+                TextButton(
+                    onClick = { typed = true; submit++ },
+                    enabled = !searching,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_retry)) }
+        }
     }
 
     val highlight = matchStyle()

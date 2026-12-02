@@ -10,6 +10,9 @@ import ch.lkmc.combray.core.data.JobState
 import ch.lkmc.combray.core.data.ServiceEntity
 import ch.lkmc.combray.core.data.ServiceKind
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -35,7 +38,7 @@ class OutboxTest {
     private lateinit var outbox: Outbox
     private var now = 1_760_000_000_000L
     private var ids = 0
-    private val scheduled = mutableListOf<Long?>()
+    private val scheduled = java.util.concurrent.CopyOnWriteArrayList<Long?>()
 
     @Before
     fun setUp() {
@@ -179,9 +182,60 @@ class OutboxTest {
 
         val sent = runBlocking { dispatcher.drain() }
 
-        // Nothing pending: the wakeup is cancelled, not re-booked at the fallback time.
+        // Nothing pending: the claim's lease wakeup is booked, then cancelled by the emptied
+        // queue rather than re-booked at the fallback time.
         assertEquals(1, sent)
-        assertEquals(listOf<Long?>(null), scheduled)
+        assertEquals(listOf<Long?>(now + LEASE_MS, null), scheduled)
+    }
+
+    @Test
+    fun aClaimBooksItsLeaseWakeupBeforeTheDrainEnds() {
+        enqueue()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val handler = JobHandler {
+            entered.complete(Unit)
+            release.await()
+            DispatchResult.Done(remoteId = "kept")
+        }
+        val dispatcher = OutboxDispatcher(
+            outbox = outbox,
+            handlers = mapOf(JobKind.KARAKEEP_SAVE to handler),
+            onDone = { _, _ -> },
+            scheduler = { scheduled += it },
+        )
+
+        runBlocking {
+            val drain = launch { dispatcher.drain() }
+            entered.await()
+            try {
+                // The claim's lease deadline is booked while the handler is still running, so a
+                // kill here still leaves an alarm behind.
+                assertEquals(listOf<Long?>(now + LEASE_MS), scheduled)
+            } finally {
+                // A failed assertion must not leave the handler suspended and hang the test.
+                release.complete(Unit)
+            }
+            drain.join()
+        }
+    }
+
+    @Test
+    fun aHandlerThatCancelsItselfFailsItsJob() {
+        val queued = enqueue() as Enqueued.Queued
+        val handler = JobHandler { throw CancellationException("handler bug") }
+        val dispatcher = OutboxDispatcher(
+            outbox = outbox,
+            handlers = mapOf(JobKind.KARAKEEP_SAVE to handler),
+            onDone = { _, _ -> },
+            scheduler = { scheduled += it },
+        )
+
+        runBlocking { dispatcher.drain() }
+
+        // A handler bug that cancels itself is a failure, not a transient retry.
+        assertEquals(JobState.FAILED, job(queued.job.id).state)
+        assertEquals("handler_cancelled", job(queued.job.id).error)
     }
 
     @Test
