@@ -4,14 +4,17 @@ import android.text.format.DateUtils
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import ch.lkmc.combray.R
 import ch.lkmc.combray.core.policy.HostNames
 import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * The host as people read it: Unicode where safe, without "www.". A page without a host is named
@@ -87,8 +90,19 @@ internal enum class PageConnection {
     }
 }
 
+/**
+ * How long ago [time] was: "Just now" within a minute either way (DateUtils' minute resolution
+ * would say "0 min. ago", or "In 0 min." for a clock a little ahead), then "5 min. ago", "2 hr.
+ * ago" and dates.
+ */
+@Composable
+@ReadOnlyComposable
 fun relativeTime(time: Long, now: Long): String =
-    DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    if (abs(now - time) < DateUtils.MINUTE_IN_MILLIS) {
+        stringResource(R.string.time_just_now)
+    } else {
+        DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    }
 
 /**
  * The share's subject: the page's title with its whitespace collapsed (a title's line break

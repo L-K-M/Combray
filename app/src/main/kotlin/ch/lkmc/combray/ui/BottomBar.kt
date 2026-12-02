@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -137,6 +138,9 @@ fun BottomBar(
     val swipeEnabled = editorMode == AddressEditorMode.IDLE
     val swipeTab by rememberUpdatedState(onSwipeTab)
     var swipeProgress by remember(tab?.id, swipeEnabled) { mutableFloatStateOf(0f) }
+    // One tick as the drag reaches the switch threshold, not on every move.
+    var swipeThresholdReached by remember(tab?.id, swipeEnabled) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     val previewDistance = with(LocalDensity.current) { TAB_SWIPE_PREVIEW_DISTANCE.toPx() }
     val swipeOffset by animateFloatAsState(
         targetValue = swipeProgress * previewDistance,
@@ -170,6 +174,11 @@ fun BottomBar(
 
                     // The controls follow the thumb, but the gesture's coordinates stay fixed.
                     swipeProgress = (distance.x / swipeDistance).coerceIn(-1f, 1f)
+                    val reached = abs(swipeProgress) >= 1f
+                    if (reached && !swipeThresholdReached) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    swipeThresholdReached = reached
                     // Cancel the button's click, but switch only on release, never cancellation.
                     change.consume()
                     if (change.pressed) continue
@@ -183,6 +192,7 @@ fun BottomBar(
             } finally {
                 // Also clear a cancelled gesture or one interrupted by another tab or editing.
                 swipeProgress = 0f
+                swipeThresholdReached = false
             }
         }
     }
@@ -204,8 +214,9 @@ fun BottomBar(
             ) {
                 // Null, blank or home: the dock, not browsing controls. One full-width search
                 // affordance; labeled actions for the two services, +, Recent and More. The
-                // browsing bar's disabled Back/Save/Share have no place here.
-                val home = tab?.url == null
+                // browsing bar's disabled Back/Save/Share have no place here. A tab with a
+                // renderer but no committed address yet (a page-opened window) is a page.
+                val home = tab == null || tab.isHome
                 // Home's search editor shares the address editor, which leaves composition with
                 // the bar's home slot on a tab switch: its draft would be dropped with it. The
                 // holder keeps the editor's saveable state for when home returns.
@@ -356,7 +367,8 @@ private fun DockAction(label: String, onClick: () -> Unit) {
 
 /**
  * Recent as a labeled dock action: the icon button's open-tab count (badge when enabled,
- * TalkBack either way) and long-press shortcut preserved.
+ * TalkBack either way) and long-press shortcut preserved. Not a TextButton (it has no
+ * long-press), so its label takes a text button's style and colour itself, like its neighbours.
  */
 @Composable
 private fun RecentDockAction(openTabs: Int, tabCounter: TabCounter, onClick: () -> Unit, onLongClick: () -> Unit) {
@@ -386,7 +398,11 @@ private fun RecentDockAction(openTabs: Int, tabCounter: TabCounter, onClick: () 
                 }
             },
         ) {
-            Text(stringResource(R.string.action_recent))
+            Text(
+                stringResource(R.string.action_recent),
+                style = MaterialTheme.typography.labelLarge,
+                color = ButtonDefaults.textButtonColors().contentColor,
+            )
         }
     }
 }
