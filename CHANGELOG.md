@@ -359,6 +359,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A page no longer looks like it is loading forever after Reader view, or
+  after its own scripts build another document: the progress line stops,
+  the Reader toggle comes back in place of Stop, and pull-to-reload works.
 - An outbox handler that cancels itself now fails its job instead of being
   retried to the attempt limit.
 - The address editor rejects ports outside 1–65535 before navigation,
