@@ -27,6 +27,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +83,38 @@ class SearchPanelResultsTest {
         answer(1, HisterSearch.Unreachable("network"))
         compose.onNodeWithText("Could not reach Nogon (network).", substring = true).assertExists()
         compose.onNodeWithText("One").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedSearchCanBeRetriedWithoutChangingItsQuery() {
+        showFirstSearch()
+        compose.onNode(hasSetTextAction()).performTextInput(" two")
+        request(1)
+        answer(1, HisterSearch.Unreachable("network"))
+
+        compose.onNodeWithText(RETRY).performClick()
+        assertEquals("one two", request(2).page.query)
+        assertEquals(null, request(2).page.cursor)
+        answer(2, results("Two", null))
+        compose.onNodeWithText("Two").assertIsDisplayed()
+    }
+
+    @Test
+    fun anUnauthorizedSearchOffersSettings() {
+        var opened = false
+        compose.setContent {
+            CombrayTheme {
+                Column(Modifier.fillMaxSize()) {
+                    HisterSearchPanelContent(service.value, "", ::search, {}, { opened = true })
+                }
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("one")
+        request(0)
+        answer(0, HisterSearch.Unauthorized)
+
+        compose.onNodeWithText(SETTINGS).performClick()
+        assertTrue(opened)
     }
 
     @Test
@@ -211,6 +244,8 @@ class SearchPanelResultsTest {
 
     private companion object {
         const val MORE = "More results"
+        const val RETRY = "Retry"
+        const val SETTINGS = "Settings"
         val SERVICE = ServiceEntity(ServiceKind.HISTER, "https://hister.example", "hister", 1, false, 0)
     }
 }

@@ -38,6 +38,7 @@ import ch.lkmc.combray.core.integration.Integrations
 import ch.lkmc.combray.core.integration.KarakeepBookmark
 import ch.lkmc.combray.core.integration.KarakeepPage
 import ch.lkmc.combray.core.integration.KarakeepRead
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -104,10 +105,17 @@ internal fun KarakeepPanelContent(
         val sentQuery = query.trim()
         searching = true
         // The newest bookmarks show at once; a search waits for a pause in typing.
-        if (sentQuery.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
-        val answer = readBookmarks(SearchPage(sentQuery, null, mine, service))
+        val answer = try {
+            if (sentQuery.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
+            readBookmarks(SearchPage(sentQuery, null, mine, service))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            KarakeepRead.Unreachable("unexpected")
+        } finally {
+            if (mine == generation) searching = false
+        }
         if (mine != generation) return@LaunchedEffect
-        searching = false
         // Null: the service went away or its destination changed; the flow restarts this effect.
         if (answer == null) return@LaunchedEffect
         ui = BookmarksUi.Answer(answer)
@@ -146,6 +154,19 @@ internal fun KarakeepPanelContent(
         }
         if (service == null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_open_settings))
+        }
+        when {
+            service == null -> Unit
+            answer == KarakeepRead.Unauthorized || answer == KarakeepRead.Malformed ->
+                TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
+            answer != null && answer !is KarakeepRead.Ok && bookmarks.isEmpty() ->
+                TextButton(
+                    onClick = { typed = true; submit++ },
+                    enabled = !searching,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_retry)) }
         }
     }
 

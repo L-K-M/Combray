@@ -83,11 +83,31 @@ import ch.lkmc.combray.core.integration.SecretName
 import ch.lkmc.combray.core.integration.ServiceRootProblem
 import ch.lkmc.combray.core.integration.ServiceUrls
 import ch.lkmc.combray.core.policy.HostNames
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/**
+ * Runs [block] in [this] scope and reports a failure through [onFailure] instead of letting
+ * it escape. A cancelled scope rethrows, so the composition's own cancellation is not
+ * swallowed; a storage or Room failure is a message, not a crash. `ServiceFormActions.perform`
+ * still rethrows, so its admission is released before this catches. Internal for its test.
+ */
+internal fun CoroutineScope.launchReporting(onFailure: () -> Unit, block: suspend () -> Unit): Job =
+    launch {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            onFailure()
+        }
+    }
 
 /**
  * Where the source of this build is published (MPL-2.0 §3.2). The engine's exact source is
@@ -535,7 +555,7 @@ private fun ServiceSettings(
             val alternateAtTap = editedAlternate ?: alternate
             val credentialAtTap = credential
             val admission = actions.admit() ?: return@ServiceActions
-            scope.launch {
+            scope.launchReporting(onFailure = { message = resources.getString(R.string.home_change_failed) }) {
                 actions.perform(
                     admission,
                     action = { configure(addressAtTap, credentialAtTap.ifBlank { null }, alternateAtTap) },
@@ -553,7 +573,7 @@ private fun ServiceSettings(
         onCheck = {
             val admission = actions.admit() ?: return@ServiceActions
             message = resources.getString(R.string.check_running)
-            scope.launch {
+            scope.launchReporting(onFailure = { message = resources.getString(R.string.home_change_failed) }) {
                 actions.perform(
                     admission,
                     action = { check() },
@@ -579,7 +599,7 @@ private fun ServiceSettings(
                     confirmRemove = false
                     editedAddress = null
                     editedAlternate = null
-                    scope.launch {
+                    scope.launchReporting(onFailure = { message = resources.getString(R.string.home_change_failed) }) {
                         actions.perform(
                             admission,
                             action = { remove() },
@@ -642,6 +662,7 @@ private fun KarakeepListSetting(integrations: Integrations, service: ServiceEnti
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<KarakeepRead<*>?>(null) }
     var serverChanged by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Text(stringResource(R.string.karakeep_list_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
@@ -653,7 +674,8 @@ private fun KarakeepListSetting(integrations: Integrations, service: ServiceEnti
                 loading = true
                 failure = null
                 serverChanged = false
-                scope.launch {
+                loadFailed = false
+                scope.launchReporting(onFailure = { loading = false; loadFailed = true }) {
                     val lists = integrations.karakeepLists()
                     loading = false
                     if (lists?.read is KarakeepRead.Ok) choosing = lists else failure = lists?.read
@@ -664,6 +686,7 @@ private fun KarakeepListSetting(integrations: Integrations, service: ServiceEnti
         ) { Text(stringResource(R.string.karakeep_list_choose)) }
     }
     val problem = when {
+        loadFailed -> stringResource(R.string.home_change_failed)
         serverChanged -> stringResource(R.string.karakeep_list_server_changed)
         else -> failure?.let { karakeepProblem(it) }
     }
@@ -675,7 +698,9 @@ private fun KarakeepListSetting(integrations: Integrations, service: ServiceEnti
             selected = service.listId,
             onChoose = { list ->
                 choosing = null
-                scope.launch { serverChanged = !integrations.setKarakeepList(lists.fingerprint, list) }
+                scope.launchReporting(onFailure = { loadFailed = true }) {
+                    serverChanged = !integrations.setKarakeepList(lists.fingerprint, list)
+                }
             },
             onDismiss = { choosing = null },
         )
@@ -721,6 +746,7 @@ private fun HisterCaptureSettings(integrations: Integrations, service: ServiceEn
     var site by rememberSaveable { mutableStateOf("") }
     var includeSubdomains by rememberSaveable { mutableStateOf(true) }
     var problem by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val subdomains = stringResource(R.string.hister_exclusion_subdomains)
@@ -729,12 +755,16 @@ private fun HisterCaptureSettings(integrations: Integrations, service: ServiceEn
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp)
-            .toggleable(value = service.captureEnabled, role = Role.Switch) { enabled -> scope.launch { hister.setCaptureEnabled(enabled) } },
+            .toggleable(value = service.captureEnabled, role = Role.Switch) { enabled ->
+                failure = false
+                scope.launchReporting(onFailure = { failure = true }) { hister.setCaptureEnabled(enabled) }
+            },
     ) {
         Text(stringResource(R.string.hister_capture), modifier = Modifier.weight(1f))
         Switch(checked = service.captureEnabled, onCheckedChange = null)
     }
     Text(stringResource(R.string.hister_capture_explanation), style = MaterialTheme.typography.bodySmall)
+    if (failure) ChangeFailure()
     val size = Formatter.formatShortFileSize(context, queued)
     Text(
         if (budgetReached) stringResource(R.string.hister_capture_paused_budget, size) else stringResource(R.string.hister_queue_size, size),
@@ -747,7 +777,10 @@ private fun HisterCaptureSettings(integrations: Integrations, service: ServiceEn
         val label = if (exclusion.includeSubdomains) "$site ($subdomains)" else site
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f))
-            IconButton(onClick = { scope.launch { hister.removeExclusion(exclusion.host) } }) {
+            IconButton(onClick = {
+                failure = false
+                scope.launchReporting(onFailure = { failure = true }) { hister.removeExclusion(exclusion.host) }
+            }) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.hister_exclusion_remove, site))
             }
         }
@@ -764,7 +797,8 @@ private fun HisterCaptureSettings(integrations: Integrations, service: ServiceEn
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = {
-            scope.launch {
+            failure = false
+            scope.launchReporting(onFailure = { failure = true }) {
                 if (hister.addExclusion(site, includeSubdomains)) site = "" else problem = true
             }
         }) { Text(stringResource(R.string.hister_exclusion_add)) }
@@ -851,7 +885,10 @@ fun PageInfoDialog(url: String, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
         title = { Text(displayHost(url)) },
         text = {
-            Column {
+            // Scrolls: Page info is where a long address is read in full, and the dialog bounds
+            // its text to the screen, so at a large font the address and the connection below it
+            // would otherwise be cut off.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.page_info_address), style = MaterialTheme.typography.labelLarge)
                 SelectionContainer { Text(url) }
                 connection?.let {

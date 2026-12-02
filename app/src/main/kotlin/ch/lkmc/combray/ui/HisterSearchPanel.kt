@@ -39,6 +39,7 @@ import ch.lkmc.combray.core.data.ServiceEntity
 import ch.lkmc.combray.core.integration.HisterHit
 import ch.lkmc.combray.core.integration.HisterIntegration
 import ch.lkmc.combray.core.integration.HisterSearch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,10 +107,17 @@ internal fun HisterSearchPanelContent(
         }
         val sentQuery = query.trim()
         searching = true
-        delay(SEARCH_DEBOUNCE_MS)
-        val answer = search(SearchPage(sentQuery, null, mine, service))
+        val answer = try {
+            delay(SEARCH_DEBOUNCE_MS)
+            search(SearchPage(sentQuery, null, mine, service))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            HisterSearch.Unreachable("unexpected")
+        } finally {
+            if (mine == generation) searching = false
+        }
         if (mine != generation) return@LaunchedEffect
-        searching = false
         // Null: the service went away or its destination changed; the flow restarts this effect.
         if (answer == null) return@LaunchedEffect
         ui = SearchUi.Answer(answer)
@@ -159,6 +167,20 @@ internal fun HisterSearchPanelContent(
         }
         if (service == null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_open_settings))
+        }
+        val result = (ui as? SearchUi.Answer)?.result
+        when {
+            service == null -> Unit
+            result == HisterSearch.Unauthorized || result == HisterSearch.Malformed ->
+                TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
+            result != null && result !is HisterSearch.Results && hits.isEmpty() ->
+                TextButton(
+                    onClick = { typed = true; submit++ },
+                    enabled = !searching,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_retry)) }
         }
     }
 
