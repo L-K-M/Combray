@@ -4753,7 +4753,59 @@ The Combray Engine workflow builds arm64 and x86_64 and runs the app
 fixture suite on an x86_64 emulator. Those fixtures exercise the pinned
 engine through the app. The new DOM cases were tested in desktop WPT.
 
-## 68. Document-scoped external-link activation (1 December 2026)
+## 68. "Head parsed" from script-built documents (1 December 2026)
+
+After Reader view, a tab kept showing a load: the bar's indeterminate
+progress line ran on, the address offered Stop instead of the Reader
+toggle, pull-to-reload was refused (the coordinator's `pullView` needs a
+loaded page) and the Nogon mark stayed hidden. A synthetic page that calls
+`document.implementation.createHTMLDocument('')` after its `load` event
+did the same; one calling `DOMParser.parseFromString` did not, on this pin.
+
+### Cause
+
+`HTMLBodyElement::bind_to_tree` in the downstream Servo reports
+`LoadStatus::HeadParsed` for the window's pipeline whenever a `<body>` is
+bound into any document tree whose owner window is top level, not only
+into the window's own document while it loads. Readability works on
+`document.cloneNode(true)` (`native/src/reader.js`), and the clone's body
+makes that report for the live page, long after its `Complete`. The
+bridge forwards it with the pipeline id, which is the current document's
+id, and the coordinator took any phase but `COMPLETE` for "loading". No
+`COMPLETE` follows.
+
+### Fix in the app
+
+`BrowserCoordinator` no longer starts a load on `HEAD_PARSED`: the commit
+and `STARTED` begin a load, `COMPLETE` ends it, and `HEAD_PARSED` only
+marks progress inside one. A load interrupted before its commit is not
+affected, since the commit itself sets the loading state.
+
+### Evidence
+
+- JVM: `LoadStatusTest.aBodyParsedAfterTheLoadDoesNotStartLoadingAgain`
+  failed before the change and passes after it; the other two cases (a
+  load shows from its commit to `COMPLETE`; the next document shows its
+  own load) passed before and after. `StopLoadingTest` passes unchanged.
+- Device, real engine: the CI arm64 engine of Engine run 45934231115
+  (pin `a918f24`) with locally built APKs, on an arm64 API 36 emulator.
+  `ReaderTest.leavingReaderViewLeavesThePageLoaded` failed at its
+  loading assertion with `main`'s coordinator and passed with the fix,
+  together with `theArticleIsShownWithoutTheNavigationAroundIt` and
+  `showThePageAtTheTopOfTheArticleLeavesReaderView`.
+- Not run: a physical phone, and the x86_64 API 30 suite (the Engine
+  workflow runs it for this change).
+
+### Engine follow-up
+
+The report itself is wrong: only the window's own document, while it is
+loading, should produce it. A downstream change in
+`htmlbodyelement.rs` (compare the owner document with
+`window.Document()`), with a WPT-style regression that binds a body into
+a clone and a `createHTMLDocument` document after `load`, would remove
+the cause. The app's handling stays correct either way.
+
+## 69. Document-scoped external-link activation (1 December 2026)
 
 The engine's external-link path checked the activating tab and the five-second
 window, but not the document recorded with the tap. A link could navigate or

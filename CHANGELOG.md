@@ -353,6 +353,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A page no longer looks like it is loading forever after Reader view, or
+  after its own scripts build another document: the progress line stops,
+  the Reader toggle comes back in place of Stop, and pull-to-reload works.
 - The outbox books its next wakeup as soon as it claims a job, so a process
   kill between the claim and the end of the drain cannot strand a job under a
   lease with no alarm. A handler that cancels itself now fails its job instead
