@@ -10,6 +10,8 @@ android {
     defaultConfig {
         // libcombray_engine.so links with Servo's API 30 linker wrappers (docs/BUILDING.md).
         minSdk = 30
+        // The JNI bridge's names, for apps that shrink this library with R8.
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     compileOptions {

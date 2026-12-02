@@ -248,6 +248,9 @@ All notable changes to this project are documented here. The format follows
 - The engine sleeps until a message or pending deadline instead of polling
   every 250 ms. Capture, dialog, reload-pull, media and paint retries stay timed.
 - The media notice offers Play.
+- Release builds are shrunk and optimized with R8, which makes the app's
+  own Kotlin and Compose code faster and cuts its compiled code from about
+  34 MB to 5 MB. The engine bridge ships the rules that keep its JNI names.
 - The media notice waits until the page has loaded when none of the
   page's audio or video has a web address, and a page that moves to
   another address (a single-page app's route change) and loads media
