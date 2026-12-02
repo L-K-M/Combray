@@ -134,7 +134,8 @@ internal val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF282D2A),
     surfaceContainerHighest = Color(0xFF323835),
     surfaceContainerLow = Color(0xFF1A1F1C),
-    surfaceContainerLowest = Color(0xFF0A110D),
+    // Above the charcoal surface: the lowest tier is a raised surface, not a hole on OLED.
+    surfaceContainerLowest = Color(0xFF181D1A),
     surfaceDim = Charcoal,
     primaryFixed = PineTint,
     primaryFixedDim = PineLight,

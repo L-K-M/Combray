@@ -160,6 +160,20 @@ internal fun HisterSearchPanelContent(
         if (service == null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_open_settings))
         }
+        val result = (ui as? SearchUi.Answer)?.result
+        when {
+            service == null -> Unit
+            result == HisterSearch.Unauthorized || result == HisterSearch.Malformed ->
+                TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
+            result != null && result !is HisterSearch.Results && hits.isEmpty() ->
+                TextButton(
+                    onClick = { typed = true; submit++ },
+                    enabled = !searching,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_retry)) }
+        }
     }
 
     val highlight = matchStyle()
