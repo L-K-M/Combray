@@ -54,10 +54,11 @@ class NoticeThemeTest {
         device.browser.closeTab(tab)
         device.awaitState { it.activeTab == null }
 
-        val message = compose.activity.getString(R.string.notice_tab_closed)
-        compose.waitUntilAtLeastOneExists(hasText(message), Device.LOAD_TIMEOUT_MS)
+        // "Tab closed", or "<title> closed" when the page has a usable title.
+        val closeNotice = hasText(" closed", substring = true)
+        compose.waitUntilAtLeastOneExists(closeNotice, Device.LOAD_TIMEOUT_MS)
         compose.mainClock.advanceTimeBy(SNACKBAR_ANIMATION_MS)
-        val bounds = compose.onNodeWithText(message).fetchSemanticsNode().boundsInWindow
+        val bounds = compose.onNode(closeNotice).fetchSemanticsNode().boundsInWindow
         device.dismissSystemDialogs()
         val screen = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         try {
