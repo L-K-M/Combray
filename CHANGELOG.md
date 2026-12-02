@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Reader view has a Copy link action beside Show the page, and its own bar
+  keeps the window's text size instead of growing with the reading zoom.
 - Menu › Download video saves a video as an MP4 in Downloads without
   leaving the page. The media list also has a download button beside each
   video. Finite HLS streams include their separate audio; keep Combray
@@ -206,6 +208,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The Undo snackbar after closing a tab names the page when it has a usable
+  title, bounded to one line; untitled tabs keep the short message.
+- The dark scheme's lowest container sits above the charcoal surface instead
+  of below it, and the launch window shows the emblem on the launcher
+  artwork's pine tile, so the splash reads as the icon in light and dark.
+- Typing in a page field no longer makes the browser re-read its tab state
+  from the database on every keystroke; only the caret is updated.
 - Hister is now labeled Nogon in Combray and sitecheck. Existing server
   addresses, access tokens and queued captures carry over.
 
@@ -256,6 +265,9 @@ All notable changes to this project are documented here. The format follows
   crates, and a backported fix for a crash when a pending `setTimeout`
   callback was collected before it ran. Hidden tabs are throttled by Servo
   itself now, and only the selected tab has system focus.
+- The new-tab page maps only the frequent-site tiles it still has room for,
+  so a long history no longer builds thousands of discarded tiles on every
+  ranking update.
 - Every verified APK (release, Engine and CI artifacts, `scripts/build.sh`)
   must carry the third-party notices. The device checks' test APK is no
   longer a downloadable CI artifact.
@@ -341,21 +353,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The outbox books its next wakeup as soon as it claims a job, so a process
+  kill between the claim and the end of the drain cannot strand a job under a
+  lease with no alarm. A handler that cancels itself now fails its job instead
+  of being retried to the attempt limit.
 - The address editor rejects ports outside 1–65535 before navigation,
   including scheme-less home addresses and bracketed IPv6, instead of
   offering an address that cannot be opened.
 - Failed Nogon and Karakeep searches offer Retry without changing the query;
   rejected credentials and unreadable answers offer Settings directly.
+- A killed credential write no longer leaves an orphan temporary file behind,
+  and two concurrent writes to one credential cannot interleave their bytes
+  into an unreadable ciphertext.
 - A tap on one document can no longer authorize a replacement document to
   hand a `mailto:`, `tel:` or other external link to another app.
+- A report's trimmed address no longer keeps a bare trailing slash, so the
+  preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
+- An unexpected Nogon or Karakeep read failure now stops the search progress
+  indicator and allows the next query to recover, without exposing exception
+  details.
 - Pages that support both color schemes get dark default colors in Dark,
   and new tabs stay dark while waiting for their first page to paint.
 - FUTO Keyboard can show each letter in a new rich-text comment editor
   before Space commits the word. The keyboard receives the real initial
   caret instead of an unknown position.
 
+- Page info scrolls, so a long address can be read to its end at large
+  font sizes, and the connection details below it stay reachable.
 - Pages that lay out their main column with CSS subgrid
   (`grid-template-columns: subgrid`) fit the screen again: the column
   now follows the parent grid's columns and line names instead of
@@ -374,6 +400,9 @@ All notable changes to this project are documented here. The format follows
 - Integration fixtures reserve unreachable loopback ports until test cleanup,
   so another listener cannot turn an offline test into a real HTTP request.
   Their connect waits are bounded separately from response reads.
+- Reader view's article title is bold: it printed regular, lighter than the
+  article's own section headings, because the system serif has no medium
+  weight.
 - Malformed engine events and failed shared-link/file operations log exception
   classes, not diagnostic values that can quote private input.
 - Settings no longer decodes whole job payloads (up to 256 KiB of
