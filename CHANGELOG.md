@@ -467,6 +467,9 @@ All notable changes to this project are documented here. The format follows
   `class` through it, as in other browsers.
 - The engine's zlib binding (libz-sys) is updated to 1.1.31, which clears
   a dependency advisory against its build script.
+- Find in page puts the cursor in its field once the bar is placed, and again
+  when the keyboard hides, without pulling focus back from Previous, Next,
+  New tab or Close as the bar moves.
 - Pages wider than the screen can be seen whole: a pinch zooms out until the
   page's full width fits, and a page that sets no initial zoom, such as an
   older page with a fixed-width table, opens zoomed out that way, as in other
