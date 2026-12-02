@@ -99,6 +99,9 @@ All notable changes to this project are documented here. The format follows
   sensitive so Android 13+ redacts the system clipboard preview.
 - Share sends the page's title with its address (as the share's subject and
   first line); sharing a link from the page's own menu keeps the address only.
+- Reader view has a Contents button when the article has headings. It lists the
+  sections and jumps to one, with heading semantics for TalkBack and bounded
+  indentation on narrow screens.
 - Swiping a tab row in Recent closes the tab, with the same Undo as its
   close button. History rows keep their explicit menu: removing a visit
   has no undo.
@@ -356,10 +359,8 @@ All notable changes to this project are documented here. The format follows
 - A page no longer looks like it is loading forever after Reader view, or
   after its own scripts build another document: the progress line stops,
   the Reader toggle comes back in place of Stop, and pull-to-reload works.
-- The outbox books its next wakeup as soon as it claims a job, so a process
-  kill between the claim and the end of the drain cannot strand a job under a
-  lease with no alarm. A handler that cancels itself now fails its job instead
-  of being retried to the attempt limit.
+- An outbox handler that cancels itself now fails its job instead of being
+  retried to the attempt limit.
 - The address editor rejects ports outside 1–65535 before navigation,
   including scheme-less home addresses and bracketed IPv6, instead of
   offering an address that cannot be opened.
@@ -416,12 +417,19 @@ All notable changes to this project are documented here. The format follows
   thread; flow updates may repeat that work. Finished captures and reports
   drop the address with their payload; failed and waiting rows keep it
   for their retry.
+- Recent and Home's Continue card say "Just now" for a page used within
+  the last minute, instead of "0 min. ago". A long site name in a Recent
+  row now gives way, losing its start, instead of pushing the time off the
+  row: the time is what tells two tabs on one page apart.
 - The site-report service refuses JSON nested deeper than 32 levels on
   every Python. It used to rely on Python's recursion limit, which
   Python 3.15 no longer reaches, so CI on the new runner image failed.
 - The report service drops old hourly rate-limit windows without scanning
   them on every report. It also syncs a new database's directory entry
   where supported, reducing the risk of losing that entry after power loss.
+- Home's dock shows Recent in the same style and colour as Nogon, Karakeep
+  and Menu beside it. The Continue label no longer has a rule under it that
+  Quick links lacks, and Edit and Add link line up with the labels.
 - The messages shown when the engine is missing, failed or starting, and the
   page-crashed message with its Reload button, can no longer run off a small
   screen at large font sizes: they scroll instead. Address sheets identify
@@ -465,6 +473,9 @@ All notable changes to this project are documented here. The format follows
   `class` through it, as in other browsers.
 - The engine's zlib binding (libz-sys) is updated to 1.1.31, which clears
   a dependency advisory against its build script.
+- Find in page puts the cursor in its field once the bar is placed, and again
+  when the keyboard hides, without pulling focus back from Previous, Next,
+  New tab or Close as the bar moves.
 - Pages wider than the screen can be seen whole: a pinch zooms out until the
   page's full width fits, and a page that sets no initial zoom, such as an
   older page with a fixed-width table, opens zoomed out that way, as in other
