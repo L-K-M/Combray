@@ -6,12 +6,12 @@
     </style>
 
     <!--
-        Launch window (core-splashscreen): the launcher icon on the window background, held by
-        MainActivity until the stored session is restored. @color/window_background follows the
-        night qualifier, so this one style serves both schemes.
+        Launch window (core-splashscreen): the launcher emblem on the icon's own pine tile, held
+        by MainActivity until the stored session is restored. The pine reads in both appearances,
+        so this one style serves both schemes.
     -->
     <style name="Theme.Combray.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/window_background</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.Combray</item>
     </style>
@@ -26,4 +26,6 @@
     </style>
 
     <color name="window_background">#FFFBF4</color>
+    <!-- The launcher artwork's pine tile (media-sources/icon.png). -->
+    <color name="splash_background">#0E452E</color>
 </resources>
