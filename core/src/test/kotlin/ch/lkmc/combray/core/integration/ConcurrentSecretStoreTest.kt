@@ -2,9 +2,16 @@ package ch.lkmc.combray.core.integration
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +91,36 @@ class ConcurrentSecretStoreTest {
 
         assertEquals("replacement", store.read(SecretName.HISTER_TOKEN))
         assertEquals(2, creations.get())
+    }
+
+    @Test
+    fun aStaleTemporaryFileIsRemovedAndAWriteLeavesNoTemporary() {
+        val store = KeystoreSecretStore(context, alias)
+        val directory = File(context.noBackupFilesDir, "secrets-$alias")
+        val stale = File(directory, "${SecretName.KARAKEEP_API_KEY.name}.0000.tmp")
+        stale.writeBytes(byteArrayOf(1, 2, 3))
+
+        // The next process removes an orphan a kill left between its write and rename.
+        KeystoreSecretStore(context, alias)
+        assertFalse(stale.exists())
+
+        store.write(SecretName.KARAKEEP_API_KEY, "secret")
+        assertEquals("secret", store.read(SecretName.KARAKEEP_API_KEY))
+        assertEquals(listOf("${SecretName.KARAKEEP_API_KEY.name}.bin"), directory.listFiles()!!.map { it.name })
+    }
+
+    @Test
+    fun concurrentWritesToTheSameNameLeaveOneReadableSecretAndNoTemporary() {
+        val store = KeystoreSecretStore(context, alias)
+        val values = (0 until 8).map { "value-$it" }
+
+        runBlocking {
+            values.map { value -> async(Dispatchers.IO) { store.write(SecretName.HISTER_TOKEN, value) } }.awaitAll()
+        }
+
+        assertTrue(store.read(SecretName.HISTER_TOKEN) in values)
+        val directory = File(context.noBackupFilesDir, "secrets-$alias")
+        assertTrue(directory.listFiles()!!.none { it.name.endsWith(".tmp") })
     }
 
     private fun assertConcurrentWrites(first: KeystoreSecretStore, second: KeystoreSecretStore) {
