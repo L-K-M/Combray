@@ -78,12 +78,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.lkmc.combray.R
@@ -460,13 +457,7 @@ private fun RecentRow(
         else -> stringResource(R.string.recent_open_marker)
     }
     // Open tabs show their time too, so two tabs on one page can be told apart.
-    val details = buildAnnotatedString {
-        marker?.let {
-            withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Medium)) { append(it) }
-            append(DETAIL_SEPARATOR)
-        }
-        append(listOfNotNull(host, relativeTime(item.time, now)).joinToString(DETAIL_SEPARATOR))
-    }
+    val ago = relativeTime(item.time, now)
 
     ListItem(
         leadingContent = { SiteTile(monogram(item.url)) },
@@ -479,7 +470,7 @@ private fun RecentRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { RowDetails(marker, host, ago) },
         trailingContent = {
             when (item) {
                 is RecentItem.OpenTab -> IconButton(onClick = onClose) {
@@ -498,6 +489,24 @@ private fun RecentRow(
             onClick = onOpen,
         ),
     )
+}
+
+/**
+ * A row's second line: "Open · example.org · 5 min. ago". One line, three parts: the marker and the
+ * time never shrink (the time tells two tabs on one page apart), and a long host gives way,
+ * losing its start like the address chip's, never the registrable domain that names the site.
+ */
+@Composable
+internal fun RowDetails(marker: String?, host: String?, time: String) {
+    Row {
+        marker?.let {
+            Text("$it$DETAIL_SEPARATOR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+        host?.let {
+            Text(it, maxLines = 1, overflow = TextOverflow.StartEllipsis, modifier = Modifier.weight(1f, fill = false))
+        }
+        Text(if (host != null) "$DETAIL_SEPARATOR$time" else time, maxLines = 1)
+    }
 }
 
 /** The site's initial on a small tile, so a list of similar titles scans faster. Decorative. */
