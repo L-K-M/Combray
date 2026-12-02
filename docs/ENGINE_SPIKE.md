@@ -4420,3 +4420,335 @@ scripts/check-app.sh emulator-5582 ch.lkmc.combray.VideoDownloadTest
 No real service, history, reported page or physical phone was used for this
 feature's validation. Full current-head CI and GLM review remain merge gates;
 physical-phone and live-site download acceptance remain unverified.
+
+## 62. Idle callbacks, UA widget styles under CSP, replaced flex minimums (15 November 2026)
+
+The nightly site check moves the pin to `dc155a86ca011db792565cc65b5f19a75fe22ecc`,
+the `combray/0.7` merge of [Servo PR #49](https://github.com/L-K-M/servo/pull/49).
+Since `f0f5e511aa7ff4db8fe593e8fffd20d867e0743e` it adds three engine changes, each
+with a regression test that fails before it:
+
+- [PR #42](https://github.com/L-K-M/servo/pull/42): `requestIdleCallback()`,
+  `cancelIdleCallback()` and `IdleDeadline` (Cooperative Scheduling of Background
+  Tasks). Idle periods start when a window's event loop is idle, last at most 50 ms
+  and end before the next timer or rendering opportunity.
+- [PR #50](https://github.com/L-K-M/servo/pull/50): style attributes that Servo sets
+  inside user agent widget shadow trees (range, meter, progress, select, details)
+  no longer go through the page's CSP `style-src` check. Under a policy without
+  `'unsafe-inline'`, a range input looped forever: each blocked attribute fired a
+  `securitypolicyviolation` event at the input, whose event handling set the
+  attributes again, so the script thread never became idle. Media controls keep the
+  check, because page script can reach their shadow root.
+- [PR #49](https://github.com/L-K-M/servo/pull/49): the automatic minimum size of a
+  compressible replaced flex item (`<img style="max-width: 100%">`) is compressed
+  for the item's min-content contribution, so a flex row holding one no longer
+  forces its grid track or container wider than the viewport.
+
+Evidence: servoshell builds of each merge head, the new WPT tests (`mozilla/csp/
+ua-widget-style-attribute.html`, the idle callback test and upstream
+`requestidlecallback/` directory, `css/flex-item-compressible-replaced-min-content.html`),
+the affected WPT directories compared with the base build, and the site check
+(affected pages fixed, 20-page regression sweeps all ok). No native bridge or
+`native/Cargo.lock` change; the Engine workflow provides the native builds and
+device checks for this pin.
+
+## 63. Script thread crashes in framed content (15 November 2026)
+
+Validated source: `ab77117f7267e561f2667cc6383ac692670da0e8` on `combray/0.7`, the merge of
+[Servo PR #51](https://github.com/L-K-M/servo/pull/51) onto the §62 source
+`dc155a86ca011db792565cc65b5f19a75fe22ecc`.
+
+### Report and reproduction
+
+The owner reported an article page (not named here) that showed "This page
+stopped working" after some scrolling. A spare phone could not take a USB
+install, so the reproduction used the debug APK of the §62 source on an arm64 API
+36 emulator with the report's screen size (2048 × 2232). Each run used a fresh
+profile, accepted the site's consent dialog, then repeated cycles of 40 swipes
+down and 40 up. Three script-thread panics turned up, one after another as each
+was fixed:
+
+1. `Must always have ancestor origins initialized` (`location.rs:639`), within
+   the first cycle. The script thread had read `location.ancestorOrigins`
+   through a same-origin frame's window after the frame's response headers
+   arrived but before its first 1445 body bytes did.
+2. `called Option::unwrap() on a None value` (`intersectionobserver.rs:965`),
+   right after the consent dialog. An IntersectionObserver target sat in a frame
+   that had stopped being rendered. Upstream's expected CRASH for
+   `intersection-observer/transformed-iframe-001-same-origin.html` has the same
+   cause; there the frame's perspective transform has no 2D rectangle.
+3. `assertion failed: parent_proxy.currently_active().is_some()`
+   (`windowproxy.rs:945`), in cycle 5 and in four cross-site frame threads at
+   once. This only became reachable after the first fix ran the ancestor origin
+   steps earlier: a frame's remote parent proxy gets a pipeline only when the
+   constellation reports the parent fully active.
+
+The first two crash upstream `main` as well. Desktop servoshell at the §62
+source's parent `a4a77d750c5` crashes on synthetic versions of both: a frame
+served with a delayed body that a same-origin parent polls, and an observed
+frame switched to `display: none`. The third did not reproduce on desktop in
+synthetic cases that removed or navigated a parent frame while a nested
+cross-site response was pending.
+
+### Changes (downstream PR #51)
+
+- The ancestor origin lists are set as soon as the parser receives the new
+  document (after its abort check), not once the resource header has been read.
+- A frame without a box makes an IntersectionObserver target in it not
+  intersect. A frame whose transform cannot be mapped to a 2D rectangle uses
+  its untransformed box, as the code does not map transforms yet.
+- A remote parent that is not fully active yields no parent origins, as the
+  same-thread branch already did, instead of asserting.
+
+### Evidence
+
+- New WPT cases `mozilla/location-ancestor-origins-before-body.html` and
+  `mozilla/intersection-observer-hidden-frame.html` CRASH on `a4a77d750c5` and
+  pass 3 out of 3 times with the fixes. `transformed-iframe-001-same-origin.html`
+  runs: its first subtest passes and two out-of-view subtests fail on the
+  untransformed approximation.
+- `html/browsers/history/the-location-interface/`,
+  `html/semantics/embedded-content/the-iframe-element/`,
+  `referrer-policy/generic/iframe-inheritance/` and `intersection-observer/`
+  match the base build, apart from the crashes removed. `sandbox_002.htm`
+  crashes and `security_location_0.htm` is flaky on both builds on this Mac.
+- Android, with a local arm64 build of the final PR head: the reported page
+  ran two fresh-profile runs of 8 cycles each (about 26 minutes of scrolling) with no panic. Earlier heads hit panics 1, 2 and 3 as listed
+  above.
+
+Not covered: the owner's own phone and its build, a physical device, and the
+remote-parent trigger in a deterministic test. The Engine workflow provides the
+x86_64 fixture checks and both native builds for this pin.
+
+## 64. Documents changing layouts they do not own (19 November 2026)
+
+Validated source: `7e59654f20b415ca81d6c27708487e7cc5538bf2` on `combray/0.7`, the merge of
+[Servo PR #53](https://github.com/L-K-M/servo/pull/53) onto the §63 source
+`ab77117f7267e561f2667cc6383ac692670da0e8`.
+
+### Report and reproduction
+
+The owner reported a page (not named here) that showed "This page stopped
+working" right after it opened. Desktop servoshell at the §63 source, run by the
+site-check harness, crashed on it with `called Option::unwrap() on a None value`
+at Stylo's `stylesheet_set.rs:233`, from `HTMLStyleElement::remove_stylesheet`
+during an `Element.append()` in a frame's `load` listener. The §63 debug APK on
+an arm64 API 36 emulator at the report's screen size (2048 × 2232) showed the
+same screen about 5 seconds after opening the page, with the same panic on
+`Script#1`.
+
+The page creates a `<style>` element. In a `load` listener on a frame it then
+inserts, it appends that element to `frame.contentDocument.head`. The listener
+runs twice: synchronously for the frame's initial about:blank document, and
+again once the frame's `srcdoc` document has loaded. A document that replaces an
+initial about:blank document and is same origin-domain with it reuses that
+document's window, and Servo gives the window a new layout for the new document.
+The second `append()` adopts the style element out of the replaced document,
+whose removal steps asked the window's layout, now the new document's, to drop a
+sheet it never had. A 15-line synthetic page with this pattern crashes the same
+way.
+
+The replaced document also changed the new document's layout in other ways. A
+`<style>` inserted into it after the replacement, or a sheet it adopted, styled
+the new document once that document restyled. Review found the same gap in
+quirks mode: every document passed its quirks mode to its window's layout,
+including documents without a browsing context, which share their creator's
+window. Parsing a doctype-less string with `DOMParser`, or setting `innerHTML`
+in a replaced initial document (which is in quirks mode), made the other
+document's class and ID selectors match case-insensitively.
+
+### Changes (downstream PR #53)
+
+- A document adds its style sheets to its window's layout, removes them from
+  it, and sets its quirks mode only while it owns that layout: it has a
+  browsing context and its window was not handed to a replacement. A replaced
+  document keeps its sheets in its own list.
+
+### Evidence
+
+- New WPT cases `mozilla/stylesheets-of-replaced-initial-document.html` and
+  `mozilla/adopted-stylesheets-of-replaced-initial-document.html` CRASH on the
+  §63 source; run alone, their two subtests about styling the new document
+  fail. `mozilla/quirks-mode-of-documents-without-own-layout.html` fails both
+  subtests without the quirks change. With the PR all 7 subtests pass 3 out of
+  3 times. Headless Chromium, Firefox and WebKit pass the stylesheet assertions
+  apart from the window-reuse precondition: none of them reuses the window for
+  `srcdoc`.
+- WPT: `css/cssom/`, the style, link and iframe element directories,
+  `interactions-of-styling-and-scripting/`,
+  `browsing-the-web/navigating-across-documents/` and `mozilla/` (1029 files),
+  and for the quirks change also `quirks/`, `domparsing/`, `dom/nodes/` and
+  `css/selectors/` (1375 files), match the build before each change apart from
+  the new tests. Every other difference in a single run was flaky on both
+  builds in three reruns each.
+- Desktop: the reported page loads without a crash 3 out of 3 times. The
+  harness still reports a script error there, because Servo does not implement
+  SVG `getComputedTextLength()`.
+- Android, local arm64 builds plus `assembleDebug`, fresh install each time: the
+  §63 build showed "This page stopped working" within 5 seconds; the PR's first
+  commit rendered the page and survived 3 cycles of 25 swipes down and 25 up
+  without a panic. A build of
+  this pin did the same.
+
+Not covered: the owner's phone; `getComputedTextLength()` and the other
+`SVGTextContentElement` methods, which remain unimplemented; `document.open()`
+on a replaced document, which still aborts loads of the shared window. The
+Engine workflow provides both native builds and the x86_64 fixture checks for
+this pin.
+
+## 65. `document.open()` on a replaced frame document (21 November 2026)
+
+Validated source: `b8914cdbbc68fd95b5e10da37ff232782dd66b44` on `combray/0.7`, the merge of
+[Servo PR #54](https://github.com/L-K-M/servo/pull/54) onto the §64 source
+`7e59654f20b415ca81d6c27708487e7cc5538bf2`.
+
+### Problem
+
+§64 left one effect of a replaced initial about:blank document on the window it
+shares with its replacement: `document.open()` on it, and `document.write()`,
+which opens a document without an active parser. Servo ran the open steps'
+"stop loading" for any document with a browsing context, and a replaced document
+keeps one. Stopping aborted the window's whole fetch group, so the replacement's
+`fetch()` and `XMLHttpRequest` requests never settled. It also closed the
+window's event sources, dropped its queued network tasks and reset its
+navigation start, so the replacement's `document.timeline` and the animations on
+it restarted near zero. Documents without a browsing context (`DOMParser`,
+`createHTMLDocument`) reset their creator window's navigation start the same
+way. Review found a related gap: `document.open(url, name, features)` on a
+replaced document navigated the frame away from its replacement with `"_self"`.
+No site report came with this; §64's review found it.
+
+### Changes (downstream PR #54)
+
+- The open steps reset the navigation start and stop loading only for an active
+  document, Servo's stand-in for "document's node navigable is non-null"; a
+  replaced document is not active.
+- `document.open(url, name, features)` throws `InvalidAccessError` unless the
+  document is fully active: a backport of upstream `26e779f3c60` (in v0.8.0).
+
+### Evidence
+
+- New WPT case `mozilla/document-open-of-replaced-initial-document.html`: all six
+  subtests (fetch, XHR through `document.write()`, EventSource, the
+  replacement's timeline, the three-argument `open()`, and a created document's
+  creator timeline) fail on the §64 source and pass with the PR.
+- WPT: `mozilla/`, `dynamic-markup-insertion/`, `eventsource/`,
+  `navigation-timing/`, `web-animations/timing-model/timelines/`, the iframe
+  element directory, `html/browsers/the-window-object/`,
+  `html/browsers/browsing-the-web/`, `fetch/api/abort/` and
+  `xhr/abort-during-open` (1305 files, 9725 results) match the §64 build apart
+  from the new test. Every other difference was flaky on both builds in three
+  reruns. After the backport, `dynamic-markup-insertion/` and
+  `html/dom/usvstring-reflection.https.html` (551 results) match too.
+- Independent reviews: Devin SWE-2 found the three-argument `open()` gap,
+  LongCat 2.5 the untested creator-timeline case; GLM 5.3 found nothing
+  important on the final branch.
+
+Not covered: Android-specific behavior beyond the Engine workflow's native
+builds and x86_64 fixture checks for this pin; no device test exercises
+`document.open()` on a frame document.
+
+### Hosted gate follow-up
+
+Engine run `44891181570` for this pin built both ABIs, but its x86_64 fixture
+checks failed in three of four attempts on one case,
+`ScrollTest.scrollingDownHidesTheBarAndScrollingUpRestoresIt`. Each time the
+assertion right after the `SCROLL-MIDDLE` title still found the New tab button,
+and all other 240 checks passed. The same case failed alone on the §64 pin PR
+and on a Kotlin dependency update with no engine change, so it is the race
+§60's hosted merge-gate follow-up fixed for one test: the page's scroll title
+can arrive before the viewport-paint answer that releases the held bar.
+`ScrollTest` now waits at most five seconds for the bar to go, through one
+helper, in all four cases that check it after that title; their other
+assertions are unchanged.
+
+## 66. SVG text measurement and stopped requests
+
+Pinned source: `9b2cc39e7a9eba5ed2c4aa41950ea69464f7f58a` on `combray/0.7`.
+
+Downstream changes are in [Servo PR #55](https://github.com/L-K-M/servo/pull/55)
+and [Servo PR #56](https://github.com/L-K-M/servo/pull/56). They build on
+the §65 pin, `b8914cdbbc68fd95b5e10da37ff232782dd66b44`.
+
+### SVG text
+
+SVG `text` and `tspan` expose `getComputedTextLength()` and
+`getNumberOfChars()`. Length uses shaped glyph advances in CSS pixels
+with the computed font, font fallback, case transform and spacing. The
+count uses UTF-16 code units after whitespace processing and before case
+conversion. The implementation uses horizontal shaping and the engine's
+legacy `xml:space` model. Unitless and px `textLength` with
+`lengthAdjust="spacingAndGlyphs"` apply to the queried element.
+
+The macOS medium-profile servoshell passed the new SVG text test, the
+upstream character-count test and the SVG IDL harness. An Arabic test
+with a bundled font failed before the cursive-spacing correction and
+passed after. The SVG text sweep reproduced 18 baseline reftest
+failures. One additional font-size reftest mismatch passed four
+isolated reruns. Both new methods also passed in the content-visibility
+test, where the other three API checks still fail.
+
+### Stopped requests
+
+`document.open()` stops loading only while its window is navigating.
+When stopping the document ends a request, a pending fetch rejects,
+an unfinished response body fails, and XHR fires `abort` and
+`loadend`. A navigation start holds these callbacks in case the
+document is kept and loading is stopped. Suspending the document clears
+the started marker while preserving tasks that can still run on resume.
+Navigations initiated outside the script thread are outside this
+bookkeeping, and a navigation that ends without a replacement document
+can leave the started marker set.
+
+The macOS medium-profile servoshell ran the downstream stopped-request
+test and the upstream fetch, XHR and document-open WPT cases listed in
+the engine PR. Its broader comparison against the §65 source covered
+1,789 WPT files. Navigation tests showed intermittent failures on both
+builds, with details and reruns recorded in the engine PR.
+
+The Combray Engine workflow builds arm64 and x86_64 and runs the app
+fixture suite on an x86_64 emulator. Those fixtures exercise the pinned
+engine through the app. The new DOM cases were tested in desktop WPT.
+
+## 67. Font face set entries and `meta` media (27 November 2026)
+
+Pinned source: `a918f24eb427fbbef6ff11198068194fdd931e1a` on `combray/0.7`.
+
+Downstream changes are in [Servo PR #58](https://github.com/L-K-M/servo/pull/58)
+and [Servo PR #59](https://github.com/L-K-M/servo/pull/59), found by the
+nightly site check. They build on the §66 pin,
+`9b2cc39e7a9eba5ed2c4aa41950ea69464f7f58a`; the only other change since
+then is the review workflow's fallback reviewer. `Cargo.lock`, the
+toolchain and the resources are unchanged.
+
+### Font faces of `@font-face` rules
+
+Style elements with identical text share their parsed rules. With two
+such elements declaring a font face, the font context took the rule's
+own entry for a conflicting declaration and reported the rule as added
+and removed in the same update, and script found no face for the removed
+rule. `document.fonts.clear()` also removed the faces of `@font-face`
+rules, which CSS Font Loading keeps, with the same result once such a
+rule was removed. Engine builds with debug assertions panicked in the
+script thread; other builds logged a warning and left `document.fonts`
+and the font context disagreeing. Combray's release build has no debug
+assertions, so the phone was not crashing on these pages.
+
+### `meta` media
+
+`HTMLMetaElement` reflects its `media` content attribute. Scripts that
+filter `theme-color` metas by `meta.media` threw a `TypeError` before.
+
+### Evidence
+
+The macOS medium-profile servoshell ran two new tests for the font
+cases (one crashed and one failed before), `css/css-font-loading/`,
+`css/css-fonts/`, `html/dom/reflection-metadata.html`,
+`html/dom/idlharness.https.html` and the `meta` element directory. The
+unexpected results that remained were the same on the §66 build on that
+machine. Site-check sweeps over 20 pages that were fine before showed no
+regression. Details are in the two engine PRs.
+
+The Combray Engine workflow builds arm64 and x86_64 and runs the app
+fixture suite on an x86_64 emulator. Those fixtures exercise the pinned
+engine through the app. The new DOM cases were tested in desktop WPT.

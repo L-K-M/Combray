@@ -58,6 +58,10 @@ class OutboxDispatcher(
                 claimFailed = true
                 val claim = step { outbox.claim(owner, leaseMs).also { claimFailed = false } } ?: break
                 processed++
+                // A kill between this claim and the drain's finally must still leave an alarm
+                // behind: the lease deadline is the latest a crashed claimant can hold the job.
+                // The finally below books the real next due time once the drain gets there.
+                step { scheduler.schedule(claim.job.leaseUntil) }
                 // dispatch() already turns a throwing handler into a Rejected; the step guard
                 // covers anything that escapes it, mapped to the honest ambiguous result.
                 val result = step { dispatch(claim) } ?: DispatchResult.Retry("dispatch_failed")
@@ -117,6 +121,12 @@ class OutboxDispatcher(
         return try {
             withContext(Dispatchers.IO) { handler.dispatch(claim.job) }
         } catch (cancelled: CancellationException) {
+            // A cancellation from the handler's own internals is a handler bug, not this drain
+            // being cancelled: fail the job honestly instead of retrying it to the attempt limit.
+            if (currentCoroutineContext().isActive) {
+                Log.e(LOG_TAG, "dispatching job ${claim.job.id} cancelled itself")
+                return DispatchResult.Rejected("handler_cancelled")
+            }
             throw cancelled
         } catch (failure: Throwable) {
             // The class only: an exception message can quote a request header or page content.

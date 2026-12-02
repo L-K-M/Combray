@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Reader view has a Copy link action beside Show the page, and its own bar
+  keeps the window's text size instead of growing with the reading zoom.
 - Menu › Download video saves a video as an MP4 in Downloads without
   leaving the page. The media list also has a download button beside each
   video. Finite HLS streams include their separate audio; keep Combray
@@ -206,6 +208,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The Undo snackbar after closing a tab names the page when it has a usable
+  title, bounded to one line; untitled tabs keep the short message.
+- The dark scheme's lowest container sits above the charcoal surface instead
+  of below it, and the launch window shows the emblem on the launcher
+  artwork's pine tile, so the splash reads as the icon in light and dark.
+- Hister is now labeled Nogon in Combray and sitecheck. Existing server
+  addresses, access tokens and queued captures carry over.
+
 - `scripts/build.sh` now builds the debug APK by default and `--install`
   installs it without extra flags; pass `--release` for the signed release
   variant (the `COMBRAY_KEYSTORE_*` / `COMBRAY_KEY_*` variables still apply
@@ -338,6 +348,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The outbox books its next wakeup as soon as it claims a job, so a process
+  kill between the claim and the end of the drain cannot strand a job under a
+  lease with no alarm. A handler that cancels itself now fails its job instead
+  of being retried to the attempt limit.
+- The address editor rejects ports outside 1–65535 before navigation,
+  including scheme-less home addresses and bracketed IPv6, instead of
+  offering an address that cannot be opened.
+- Failed Nogon and Karakeep searches offer Retry without changing the query;
+  rejected credentials and unreadable answers offer Settings directly.
+- A killed credential write no longer leaves an orphan temporary file behind,
+  and two concurrent writes to one credential cannot interleave their bytes
+  into an unreadable ciphertext.
+- A report's trimmed address no longer keeps a bare trailing slash, so the
+  preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
   photos, animations and scanner-like codes keep their pixels.
 - Pages that support both color schemes get dark default colors in Dark,
@@ -906,3 +930,35 @@ All notable changes to this project are documented here. The format follows
   without having loaded it, such as a link opened in the background.
   Loading it later no longer puts the site back in Recent or sends its
   text to Hister, as for a page an open tab already shows.
+- Pages that schedule background work with `requestIdleCallback()` no
+  longer stop with a script error: the engine now runs idle callbacks.
+- A page served with a strict style policy (a Content Security Policy
+  `style-src` without `'unsafe-inline'`) that contains a range slider
+  no longer freezes its tab, and sliders, meters, progress bars and
+  dropdowns render correctly on such pages.
+- An image that should shrink to its column (`max-width: 100%`) inside
+  a flex row no longer makes the page wider than the screen.
+- Pages with embedded frames, such as articles with ads, no longer show
+  "This page stopped working" after a while of scrolling. The engine
+  crashed when a page read a frame's `location.ancestorOrigins` before
+  the frame's content arrived, when a frame whose content a page observed
+  for visibility was hidden, and when a nested frame from another site
+  loaded while its parent was being replaced.
+- Some pages with embedded frames no longer show "This page stopped
+  working" as soon as they open. The engine crashed when a page moved a
+  style element out of a frame's initial blank page into the content
+  that replaced it. Pages that parse HTML without a doctype in the
+  background also no longer change how their own class and ID
+  selectors match.
+- Pages that write into an embedded frame's initial blank page after
+  the frame has loaded other content no longer stall that content: its
+  pending downloads finish, its live updates stay connected and its
+  animations no longer restart.
+- SVG labels can be measured by page scripts with
+  `getComputedTextLength()` and `getNumberOfChars()`.
+- Opening a loaded frame's document keeps requests running when there
+  is no navigation to stop. When stopping a navigation does cancel a
+  request, its fetch or XHR reports the cancellation to the page.
+- A web font declared by two identical style blocks stays registered,
+  and `document.fonts.clear()` keeps the fonts that style sheets declare.
+- Scripts can read `media` on `<meta>` elements, as theme-color scripts do.
