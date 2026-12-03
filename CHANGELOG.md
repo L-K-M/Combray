@@ -372,6 +372,8 @@ All notable changes to this project are documented here. The format follows
 - A killed credential write no longer leaves an orphan temporary file behind,
   and two concurrent writes to one credential cannot interleave their bytes
   into an unreadable ciphertext.
+- A tap on one document can no longer authorize a replacement document to
+  hand a `mailto:`, `tel:` or other external link to another app.
 - A report's trimmed address no longer keeps a bare trailing slash, so the
   preview and the restored address agree.
 - Simple dark logos and icons stay visible when light pages are darkened;
