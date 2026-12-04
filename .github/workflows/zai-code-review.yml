@@ -68,7 +68,7 @@ jobs:
           # StepFun is reserved for Z.ai failures or rate-limit windows.
           FALLBACK_API_KEY: ${{ secrets.STEPFUN_API_KEY }}
           FALLBACK_API_URL: https://api.stepfun.ai/step_plan/v1/chat/completions
-          FALLBACK_MODEL: step-5-preview
+          FALLBACK_MODEL: step-5
           ZAI_MODEL: glm-5.3
           ZAI_MODEL_FAST: glm-5.3-flash
           ZAI_REASONING_EFFORT: high
