@@ -363,6 +363,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A page with an embedded frame whose address answers "no content"
+  finishes loading instead of waiting for that frame forever.
+- The engine's `curve25519-dalek` dependency is updated for
+  RUSTSEC-2026-0620.
 - A page no longer looks like it is loading forever after Reader view, or
   after its own scripts build another document: the progress line stops,
   the Reader toggle comes back in place of Stop, and pull-to-reload works.

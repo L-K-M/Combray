@@ -4892,3 +4892,58 @@ the v0.8 engine), `cargo fmt --check` and `cargo test --lib` (206) in
 notices test. No emulator run was made on that host: both native ABI
 builds, packaging and the emulator fixture checks are the Engine
 workflow's evidence, recorded in the pin PR.
+
+## 71. Aborted navigations and a curve25519-dalek advisory (7 December 2026)
+
+Pinned source: `cf46af1564ec83b006794a650b4d138c5bbb68ce` on `combray/0.8`.
+
+Downstream changes are in [Servo PR #63](https://github.com/L-K-M/servo/pull/63)
+and [Servo PR #64](https://github.com/L-K-M/servo/pull/64), from the
+nightly site check. They build on the §70 pin,
+`9d87c3588e1655e33016280433f038a391ec0a52`. The toolchain and the
+resources are unchanged; `Cargo.lock` changes in one package.
+
+### Navigations that end without a document
+
+A frame navigation that ends without a document, such as an
+`<iframe src>` whose response is 204, never ended the frame's load: the
+parent document stayed `interactive` and its `load` event never fired.
+The constellation now reports the aborted load to the frame's parent.
+
+A navigation started by content to a URL whose scheme is not a fetch
+scheme and that nothing in the engine can load (an application link set
+through `location.href`, or a followed link) replaced the document with
+the engine's "Unsupported scheme" error page. The engine now aborts such
+a navigation and keeps the document, as HTML's "attempt to create a
+non-fetch scheme document" intends and as Chromium does. Loads the
+embedder starts keep the error page. Combray's navigation delegate
+already refuses page navigations to schemes it does not load before the
+engine fetches anything (the "Page navigations decided by scheme" row
+of the downstream changes table), so this mostly changes servoshell,
+which the site check drives.
+
+### `curve25519-dalek` 5.1.0
+
+Backport of upstream `2f516d13c63` for RUSTSEC-2026-0620, an arithmetic
+bug in the scalar multiplication of the crate's AVX-512 backend.
+WebCrypto's Ed25519 and X25519 use the crate. `native/Cargo.lock` takes
+the same version, and the notice input lists it.
+
+### Evidence
+
+The macOS medium-profile servoshell ran two new tests for the navigation
+cases (one timed out and one failed in all five subtests before),
+the navigating-across-documents, `iframe` element and downstream test
+directories, the embedder's stop-loading integration tests and the
+WebCrypto directory (334 tests, no unexpected result before or after
+the dependency update). The unexpected results that remained were the
+same on the §70 build on that machine. Site-check sweeps over 20 pages
+that were fine before showed no regression. Details are in the two
+engine PRs.
+
+Host checks for this pin on macOS: `cargo check --locked --release
+--target x86_64-linux-android`, `cargo fmt --check` and `cargo test
+--lib` in `native/`, `python3 scripts/check_docs.py`, `git diff --check`
+and the script tests with the regenerated notices. Both native ABI
+builds, packaging and the emulator fixture checks are the Engine
+workflow's evidence, recorded in the pin PR.
