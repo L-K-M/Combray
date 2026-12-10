@@ -367,6 +367,10 @@ All notable changes to this project are documented here. The format follows
   finishes loading instead of waiting for that frame forever.
 - The engine's `curve25519-dalek` dependency is updated for
   RUSTSEC-2026-0620.
+- Pages whose scripts add methods to `HTMLDocument.prototype` and call
+  them on `document` no longer stop with a script error.
+- The engine's `serde_json` dependency is updated for RUSTSEC-2026-0649
+  and RUSTSEC-2026-0650.
 - A page no longer looks like it is loading forever after Reader view, or
   after its own scripts build another document: the progress line stops,
   the Reader toggle comes back in place of Stop, and pull-to-reload works.

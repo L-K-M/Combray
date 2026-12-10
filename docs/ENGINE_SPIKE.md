@@ -4947,3 +4947,51 @@ Host checks for this pin on macOS: `cargo check --locked --release
 and the script tests with the regenerated notices. Both native ABI
 builds, packaging and the emulator fixture checks are the Engine
 workflow's evidence, recorded in the pin PR.
+
+## 72. The HTMLDocument alias and serde_json advisories (10 December 2026)
+
+Pinned source: `06736198069ebf8dbeff9bedd2770c3449d8b31f` on `combray/0.8`.
+
+Downstream changes are in [Servo PR #65](https://github.com/L-K-M/servo/pull/65)
+and [Servo PR #66](https://github.com/L-K-M/servo/pull/66), from the
+nightly site check. They build on the §71 pin,
+`cf46af1564ec83b006794a650b4d138c5bbb68ce`. The toolchain and the
+resources are unchanged; `Cargo.lock` changes in one package.
+
+### `window.HTMLDocument`
+
+HTML requires `Window` objects to have a writable, configurable,
+non-enumerable `HTMLDocument` property whose value is the `Document`
+interface object. The engine exposed a separate `HTMLDocument` interface
+that no document used, so `document instanceof HTMLDocument` was false
+and a method a script added to `HTMLDocument.prototype` was missing on
+`document`; calling it threw a `TypeError` and stopped the script. The
+unused interface is removed and `HTMLDocument` is now a legacy window
+alias of `Document`. The bridge does not use the interface.
+
+### `serde_json` 1.0.157
+
+Backport of upstream `3ebc4575fef` for RUSTSEC-2026-0649 and
+RUSTSEC-2026-0650, both in the crate's `RawValue` support, which Servo
+does not enable. `native/Cargo.toml` and `native/Cargo.lock` take the
+same version, and the notice input lists it.
+
+### Evidence
+
+The macOS medium-profile servoshell ran a new test for the alias (four
+of its five subtests failed before), the downstream test directory, the
+`Document`, DOM node, WebIDL and `Window` object directories (1046
+tests; two upstream subtests that compare `document.constructor` and
+`document.__proto__` with `HTMLDocument` pass now) and the import-maps
+directory (59 tests, the same results before and after the dependency
+update). The unexpected results that remained were intermittent on that
+machine or the same on the §71 build. Site-check sweeps over 20 pages
+that were fine before showed no regression. Details are in the two
+engine PRs.
+
+Host checks for this pin on macOS: `cargo check --locked --release
+--target x86_64-linux-android`, `cargo fmt --check` and `cargo test
+--lib` in `native/`, `python3 scripts/check_docs.py`, `git diff --check`
+and the script tests with the regenerated notices. Both native ABI
+builds, packaging and the emulator fixture checks are the Engine
+workflow's evidence, recorded in the pin PR.
