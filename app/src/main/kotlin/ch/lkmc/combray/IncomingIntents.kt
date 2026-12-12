@@ -43,6 +43,13 @@ object IncomingIntents {
     /** Launcher shortcut: Recent on its Hister scope. */
     const val ACTION_SEARCH_HISTORY = "ch.lkmc.combray.action.SEARCH_HISTORY"
 
+    /**
+     * Whether [intent] is the task's original intent replayed by a relaunch from Recents.
+     * Such a relaunch is not a new request: the app is already showing what that intent opened.
+     */
+    internal fun isHistoryRelaunch(intent: Intent): Boolean =
+        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     // The address field holds one line; longer text is cut before it is shown or searched.
     private const val MAX_TEXT_LENGTH = 2_000
 
