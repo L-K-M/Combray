@@ -40,7 +40,7 @@ class NoticesTest(unittest.TestCase):
     def test_the_engine_and_its_bundled_libraries_are_named(self):
         names = {component["name"] for component in self.notices["components"]}
         required = (
-            "servo", "SpiderMonkey", "ANGLE", "FreeType", "HarfBuzz", "LLVM libc++",
+            "servo", "SpiderMonkey", "ANGLE", "FreeType", "harfrust", "LLVM libc++",
             "LLVM libunwind and compiler-rt builtins", "Rust standard library",
             "Public Suffix List", "Chromium HSTS preload list", "Web Bluetooth GATT blocklist",
         )

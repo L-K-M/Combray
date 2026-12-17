@@ -4995,3 +4995,93 @@ Host checks for this pin on macOS: `cargo check --locked --release
 and the script tests with the regenerated notices. Both native ABI
 builds, packaging and the emulator fixture checks are the Engine
 workflow's evidence, recorded in the pin PR.
+
+## 73. Servo v0.9.0 (17 December 2026)
+
+Pinned source: `56d462856ce171346cd32dada306684bc0c6108e` on `combray/0.9`, the downstream line on upstream
+v0.9.0 (`d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`).
+
+[Servo PR #68](https://github.com/L-K-M/servo/pull/68) merged v0.9.0 into
+the new downstream line, which starts at the §72 pin. Every downstream
+engine change of `combray/0.8` is kept or, where v0.9.0 has it, dropped
+in favour of upstream's code (six entries: the backport of `libz-sys`,
+`url` and `cookie`, the `curve25519-dalek` backport, `console.dirxml`,
+ports a global no longer manages, committed input-method text, and
+`dataset` on SVG and MathML elements). The PR lists the conflict resolutions and the
+fixes that came out of validating the merge. Points that matter for the
+app:
+
+- The downstream caret placement and the input-method pipeline are kept
+  as `combray/0.8` shipped them.
+- v0.9.0 caches an element's presentational hints. The downstream
+  `color-scheme` hint on the root element follows the document's
+  metadata, so the merge drops the cached hints when that changes;
+  without it a page that switched from dark to light kept dark default
+  colors.
+- v0.9.0 follows a hyperlink at once instead of queueing the navigation.
+- The HTTP/2 header list limit stays at 256 KiB, now through upstream's
+  own constant.
+- WebDriver reads the `pageLoadStrategy` capability as a string. Only the
+  site-check harness uses WebDriver.
+
+On top of the merge:
+
+- [Servo PR #69](https://github.com/L-K-M/servo/pull/69): backport of
+  upstream `aff0d042517`, `p521` 0.14.1 and `ecdsa` 0.17.1, for
+  RUSTSEC-2026-0662. Web Crypto signs with a random nonce, so the key
+  exposure the advisory describes was not reachable; P-521 signatures
+  over a digest of 66 bytes or more from an extendable-output hash used
+  the wrong integer until this update.
+- [Servo PR #70](https://github.com/L-K-M/servo/pull/70): a request to
+  delete an IndexedDB database waits for the database's open
+  connections, from the nightly site check. The backend deleted the
+  database at once; a page that used an open connection afterwards made
+  the script thread panic, which the app shows as a crashed page (§42).
+  The delete now fires `versionchange` at the open connections and
+  `blocked` at the request, and waits until the connections are closed
+  or their page is gone.
+
+### Bridge changes for v0.9
+
+The embedder API the bridge uses did not change: `native/src` compiles
+against v0.9.0 as it is. Two build inputs follow the engine:
+
+- v0.9.0 selects its text shaping backend with a feature of the `servo`
+  crate and fails to compile without one. `native/Cargo.toml` enables
+  `harfrust`, the backend of upstream's default builds, so text is shaped
+  by the HarfRust crate and the HarfBuzz C library is no longer linked.
+  How shaped text looks on a device is for the Engine workflow's fixture
+  checks and the phone to show; no device run was made for this pin on
+  the validation host.
+- The user agent names `Servo/0.9.0`; the Firefox revision it claims is
+  unchanged (153.0).
+
+`native/Cargo.lock` is Servo's v0.9 lockfile reduced to this crate's
+graph, with no version changes; the exact `log` pin follows it (0.4.35).
+The Rust toolchain stays at 1.99.1. SpiderMonkey is `mozjs_sys`
+153.8.0-0. The notices were regenerated: the HarfBuzz entry is gone,
+`realfft` 3.5.1 ships its own license file, and the stored license
+texts of `alloc-stdlib` 0.3.0, `taffy` 0.16.1 and `wuff` 0.2.10 were
+compared with their repositories at the published commits and are
+unchanged. The list of libraries inside the linked static archives was
+not rechecked against a native build; the lockfile adds no crate that
+builds a native library for Android.
+
+### Evidence
+
+The engine PRs record the desktop validation: the macOS medium-profile
+servoshell build, WPT comparisons with the `combray/0.8` build and with
+pristine upstream v0.9.0 over about 15,700 tests, embedder integration
+tests one per process, the regression tests of the two later changes
+(the new IndexedDB test fails three of its four subtests before; two
+upstream IndexedDB tests pass now), and site-check comparisons page by
+page without a regression. The nightly site check of 17 December ran on
+the v0.9 build: 100 pages, no crash and no hang.
+
+Host checks for this pin on macOS: `cargo check --locked --release` in
+`native/` for `x86_64-linux-android` and `aarch64-linux-android`, `cargo
+fmt --check` and `cargo test --lib` (207) in `native/`, `python3
+scripts/check_docs.py`, `git diff --check` and the script tests with the
+regenerated notices. Both native ABI builds, packaging and the emulator
+fixture checks are the Engine workflow's evidence, recorded in the pin
+PR.

@@ -363,6 +363,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Move the engine to Servo v0.9.0 (downstream `combray/0.9`), with every
+  downstream engine change carried over or replaced by upstream's own.
+  Text is shaped by HarfRust, as in upstream's builds of this release.
 - Engine events name the schema they are written for, and a native/Kotlin
   schema mismatch fails loudly instead of misparsing events one by one.
 
@@ -376,6 +379,11 @@ All notable changes to this project are documented here. The format follows
   them on `document` no longer stop with a script error.
 - The engine's `serde_json` dependency is updated for RUSTSEC-2026-0649
   and RUSTSEC-2026-0650.
+- A page that deletes one of its IndexedDB databases while it still has
+  the database open no longer crashes when it uses the database again;
+  the delete waits until the page has closed it.
+- The engine's `p521` and `ecdsa` dependencies are updated for
+  RUSTSEC-2026-0662.
 - A page no longer looks like it is loading forever after Reader view, or
   after its own scripts build another document: the progress line stops,
   the Reader toggle comes back in place of Stop, and pull-to-reload works.

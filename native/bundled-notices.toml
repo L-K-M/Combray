@@ -92,12 +92,6 @@ license = "libpng-2.0"
 files = ["libpng/LICENSE"]
 
 [[library]]
-name = "HarfBuzz"
-crate = "harfbuzz-sys"
-license = "MIT-Modern-Variant"
-files = ["harfbuzz/COPYING"]
-
-[[library]]
 name = "SQLite"
 crate = "libsqlite3-sys"
 license = "blessing"
@@ -330,8 +324,8 @@ requires-text = ["LLVM Exceptions to the Apache 2.0 License", "University of Ill
 
 [[crate]]
 name = "alloc-stdlib"
-version = "0.2.4"
-repo-files = ["native/licenses/alloc-stdlib-0.2.4/LICENSE"]
+version = "0.3.0"
+repo-files = ["native/licenses/alloc-stdlib-0.3.0/LICENSE"]
 
 [[crate]]
 name = "aws-lc-rs"
@@ -358,11 +352,6 @@ version = "0.1.0"
 repo-files = ["native/licenses/nom-language-0.1.0/LICENSE"]
 
 [[crate]]
-name = "realfft"
-version = "3.5.0"
-repo-files = ["native/licenses/realfft-3.5.0/LICENSE"]
-
-[[crate]]
 name = "servo-script-bindings"
 # Its BSD-3-Clause part is WHATWG specification text.
 servo-files = ["LICENSE_WHATWG_SPECS"]
@@ -373,8 +362,8 @@ files = ["LICENSE"]
 
 [[crate]]
 name = "taffy"
-version = "0.15.1"
-repo-files = ["native/licenses/taffy-0.15.1/LICENSE"]
+version = "0.16.1"
+repo-files = ["native/licenses/taffy-0.16.1/LICENSE"]
 
 [[crate]]
 name = "void"
@@ -383,7 +372,7 @@ repo-files = ["native/licenses/void-1.0.2/LICENSE-MIT"]
 
 [[crate]]
 name = "wuff"
-version = "0.2.9"
+version = "0.2.10"
 repo-files = ["native/licenses/wuff/LICENSE"]
 
 [[crate]]
