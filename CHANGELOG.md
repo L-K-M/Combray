@@ -211,6 +211,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `scripts/install.sh` and `scripts/build.sh --install` name the attached
+  devices when more than one is ready, and refuse an `ANDROID_SERIAL` that is
+  not one of them, instead of leaving Gradle to fail with "More than one
+  device/emulator" after the build. `ANDROID_SERIAL` chooses the device
+  Gradle installs to.
 - The Undo snackbar after closing a tab names the page when it has a usable
   title, bounded to one line; untitled tabs keep the short message.
 - The dark scheme's lowest container sits above the charcoal surface instead

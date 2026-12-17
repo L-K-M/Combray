@@ -124,6 +124,24 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.calls("gradle-calls"), ["installDebug"])
 
+    def test_several_ready_devices_are_listed_and_refused(self):
+        result = self.run_script("install.sh", devices="emulator-5554\tdevice\nR5CT12345\tdevice\n")
+        self.assert_refused(result, "More than one device or emulator is attached")
+        self.assertIn("R5CT12345", result.stderr)
+        self.assertIn("ANDROID_SERIAL=emulator-5554 scripts/build.sh --install", result.stderr)
+
+    def test_android_serial_chooses_one_of_several_ready_devices(self):
+        self.env["ANDROID_SERIAL"] = "R5CT12345"
+        result = self.run_script("install.sh", devices="emulator-5554\tdevice\nR5CT12345\tdevice\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.calls("gradle-calls"), ["installDebug"])
+
+    def test_an_unknown_android_serial_is_refused_with_the_listing(self):
+        self.env["ANDROID_SERIAL"] = "missing-serial"
+        result = self.run_script("install.sh", devices="emulator-5554\tdevice\nR5CT12345\tdevice\n")
+        self.assert_refused(result, "ANDROID_SERIAL=missing-serial is not an attached, authorized device or emulator.")
+        self.assertIn("emulator-5554", result.stderr)
+
     def test_the_device_check_alone_builds_nothing(self):
         result = self.run_script("install.sh", "--device-check", devices="R5CT12345\tdevice\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

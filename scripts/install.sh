@@ -15,7 +15,9 @@
 #
 # Before building, it asks adb for a usable device and, if there is none,
 # names the likely cause (USB debugging off, the phone's prompt not accepted,
-# two adb versions) instead of Gradle's bare "No connected devices!".
+# two adb versions) instead of Gradle's bare "No connected devices!". With
+# several devices attached it lists them and asks for ANDROID_SERIAL, which
+# Gradle's install task honours.
 #
 set -euo pipefail
 
@@ -67,23 +69,58 @@ for sdk in "$SDK_DIR" "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
 done
 [ -n "$ADB" ] || ADB="$(command -v adb || true)"
 
-# Exits 1 with the likely cause unless adb lists a device it can use.
+# Prints what 'adb devices -l' reports, indented, for a failed choice.
+device_listing() {
+    "$ADB" devices -l | sed -e '1d' -e '/^[[:space:]]*$/d' | sed 's/^/   /'
+}
+
+# Exits 1 with the likely cause unless adb lists one device it can use.
 check_device() {
     if [ -z "$ADB" ]; then
         echo "-- adb not found; Gradle will look for the device itself"
         return 0
     fi
 
-    local listing states
+    local listing states ready_serials
     if ! listing="$("$ADB" devices)"; then
         echo "!! '$ADB devices' failed; see its message above." >&2
         exit 1
     fi
     # "<serial><TAB><state>"; the header line has no tab.
     states="$(printf '%s\n' "$listing" | awk -F '\t' 'NF >= 2 { print $2 }')"
-    if printf '%s\n' "$states" | grep -qx device; then
-        return 0
+    ready_serials="$(printf '%s\n' "$listing" | awk -F '\t' 'NF >= 2 && $2 == "device" { print $1 }')"
+
+    # Gradle's install task installs to the device ANDROID_SERIAL names.
+    if [ -n "${ANDROID_SERIAL:-}" ]; then
+        if printf '%s\n' "$ready_serials" | grep -qxF -- "$ANDROID_SERIAL"; then
+            return 0
+        fi
+        cat >&2 <<EOF
+!! ANDROID_SERIAL=$ANDROID_SERIAL is not an attached, authorized device or emulator.
+   '$ADB devices -l' reports:
+$(device_listing)
+   Unset ANDROID_SERIAL, or set it to one of the ready devices.
+EOF
+        exit 1
     fi
+
+    case "$(printf '%s\n' "$ready_serials" | awk 'NF { n++ } END { print n + 0 }')" in
+        1)
+            return 0
+            ;;
+        0)
+            ;;
+        *)
+            cat >&2 <<EOF
+!! More than one device or emulator is attached, and Gradle installs to
+   exactly one. '$ADB devices -l' reports:
+$(device_listing)
+   Set ANDROID_SERIAL to choose one, for example:
+   ANDROID_SERIAL=$(printf '%s\n' "$ready_serials" | awk 'NR == 1') scripts/build.sh --install
+EOF
+            exit 1
+            ;;
+    esac
 
     if printf '%s\n' "$states" | grep -qx unauthorized; then
         cat >&2 <<EOF
