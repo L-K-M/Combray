@@ -796,7 +796,7 @@ class RunPageTests(FakeServoshellTestCase):
             {
                 "capabilities": {
                     "alwaysMatch": {
-                        "pageLoadStrategy": "normal",
+                        "pageLoadStrategy": "none",
                         "timeouts": {"pageLoad": 5000, "script": 5000},
                         "unhandledPromptBehavior": "dismiss",
                     }

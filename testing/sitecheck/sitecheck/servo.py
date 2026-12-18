@@ -774,7 +774,11 @@ def _wait_until_ready(
 
 def _capabilities(timing: ServoTiming) -> dict[str, Any]:
     return {
-        "pageLoadStrategy": "normal",
+        # "none": `_navigate` waits for the document itself. With "normal", WebDriver
+        # waits for an unfinished navigation before every command (Servo does since
+        # 0.9), so on a page whose load event never arrives each later command would
+        # end in a page load timeout instead of probing the page.
+        "pageLoadStrategy": "none",
         "timeouts": {
             "pageLoad": round(timing.page_load_timeout * 1000),
             "script": round(timing.script_timeout * 1000),
@@ -795,10 +799,11 @@ def _navigate(
     """Load the page. A load that never completes is recorded and probing continues:
     many pages work but never fire their load event.
 
-    servoshell can answer the navigate command when the initial about:blank finishes
-    loading, before the requested page even started (seen on cold starts), so the
-    document is polled until it is no longer about:blank and complete, within the
-    page load timeout.
+    The session's page load strategy is "none", so the navigate command returns once
+    the navigation has started, and servoshell can answer it even earlier, when the
+    initial about:blank finishes loading (seen on cold starts). The document is
+    therefore polled until it is no longer about:blank and complete, within the page
+    load timeout.
     """
     started = time.monotonic()
     _wait_for_document(
