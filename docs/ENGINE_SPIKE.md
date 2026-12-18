@@ -4892,3 +4892,227 @@ the v0.8 engine), `cargo fmt --check` and `cargo test --lib` (206) in
 notices test. No emulator run was made on that host: both native ABI
 builds, packaging and the emulator fixture checks are the Engine
 workflow's evidence, recorded in the pin PR.
+
+## 71. Aborted navigations and a curve25519-dalek advisory (7 December 2026)
+
+Pinned source: `cf46af1564ec83b006794a650b4d138c5bbb68ce` on `combray/0.8`.
+
+Downstream changes are in [Servo PR #63](https://github.com/L-K-M/servo/pull/63)
+and [Servo PR #64](https://github.com/L-K-M/servo/pull/64), from the
+nightly site check. They build on the §70 pin,
+`9d87c3588e1655e33016280433f038a391ec0a52`. The toolchain and the
+resources are unchanged; `Cargo.lock` changes in one package.
+
+### Navigations that end without a document
+
+A frame navigation that ends without a document, such as an
+`<iframe src>` whose response is 204, never ended the frame's load: the
+parent document stayed `interactive` and its `load` event never fired.
+The constellation now reports the aborted load to the frame's parent.
+
+A navigation started by content to a URL whose scheme is not a fetch
+scheme and that nothing in the engine can load (an application link set
+through `location.href`, or a followed link) replaced the document with
+the engine's "Unsupported scheme" error page. The engine now aborts such
+a navigation and keeps the document, as HTML's "attempt to create a
+non-fetch scheme document" intends and as Chromium does. Loads the
+embedder starts keep the error page. Combray's navigation delegate
+already refuses page navigations to schemes it does not load before the
+engine fetches anything (the "Page navigations decided by scheme" row
+of the downstream changes table), so this mostly changes servoshell,
+which the site check drives.
+
+### `curve25519-dalek` 5.1.0
+
+Backport of upstream `2f516d13c63` for RUSTSEC-2026-0620, an arithmetic
+bug in the scalar multiplication of the crate's AVX-512 backend.
+WebCrypto's Ed25519 and X25519 use the crate. `native/Cargo.lock` takes
+the same version, and the notice input lists it.
+
+### Evidence
+
+The macOS medium-profile servoshell ran two new tests for the navigation
+cases (one timed out and one failed in all five subtests before),
+the navigating-across-documents, `iframe` element and downstream test
+directories, the embedder's stop-loading integration tests and the
+WebCrypto directory (334 tests, no unexpected result before or after
+the dependency update). The unexpected results that remained were the
+same on the §70 build on that machine. Site-check sweeps over 20 pages
+that were fine before showed no regression. Details are in the two
+engine PRs.
+
+Host checks for this pin on macOS: `cargo check --locked --release
+--target x86_64-linux-android`, `cargo fmt --check` and `cargo test
+--lib` in `native/`, `python3 scripts/check_docs.py`, `git diff --check`
+and the script tests with the regenerated notices. Both native ABI
+builds, packaging and the emulator fixture checks are the Engine
+workflow's evidence, recorded in the pin PR.
+
+## 72. The HTMLDocument alias and serde_json advisories (10 December 2026)
+
+Pinned source: `06736198069ebf8dbeff9bedd2770c3449d8b31f` on `combray/0.8`.
+
+Downstream changes are in [Servo PR #65](https://github.com/L-K-M/servo/pull/65)
+and [Servo PR #66](https://github.com/L-K-M/servo/pull/66), from the
+nightly site check. They build on the §71 pin,
+`cf46af1564ec83b006794a650b4d138c5bbb68ce`. The toolchain and the
+resources are unchanged; `Cargo.lock` changes in one package.
+
+### `window.HTMLDocument`
+
+HTML requires `Window` objects to have a writable, configurable,
+non-enumerable `HTMLDocument` property whose value is the `Document`
+interface object. The engine exposed a separate `HTMLDocument` interface
+that no document used, so `document instanceof HTMLDocument` was false
+and a method a script added to `HTMLDocument.prototype` was missing on
+`document`; calling it threw a `TypeError` and stopped the script. The
+unused interface is removed and `HTMLDocument` is now a legacy window
+alias of `Document`. The bridge does not use the interface.
+
+### `serde_json` 1.0.157
+
+Backport of upstream `3ebc4575fef` for RUSTSEC-2026-0649 and
+RUSTSEC-2026-0650, both in the crate's `RawValue` support, which Servo
+does not enable. `native/Cargo.toml` and `native/Cargo.lock` take the
+same version, and the notice input lists it.
+
+### Evidence
+
+The macOS medium-profile servoshell ran a new test for the alias (four
+of its five subtests failed before), the downstream test directory, the
+`Document`, DOM node, WebIDL and `Window` object directories (1046
+tests; two upstream subtests that compare `document.constructor` and
+`document.__proto__` with `HTMLDocument` pass now) and the import-maps
+directory (59 tests, the same results before and after the dependency
+update). The unexpected results that remained were intermittent on that
+machine or the same on the §71 build. Site-check sweeps over 20 pages
+that were fine before showed no regression. Details are in the two
+engine PRs.
+
+Host checks for this pin on macOS: `cargo check --locked --release
+--target x86_64-linux-android`, `cargo fmt --check` and `cargo test
+--lib` in `native/`, `python3 scripts/check_docs.py`, `git diff --check`
+and the script tests with the regenerated notices. Both native ABI
+builds, packaging and the emulator fixture checks are the Engine
+workflow's evidence, recorded in the pin PR.
+
+## 73. Servo v0.9.0 (17 December 2026)
+
+Pinned source: `972a9effccc68431e300bc5b6322eb4767b33a5c` on `combray/0.9`, the downstream line on upstream
+v0.9.0 (`d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`).
+
+[Servo PR #68](https://github.com/L-K-M/servo/pull/68) merged v0.9.0 into
+the new downstream line, which starts at the §72 pin. Every downstream
+engine change of `combray/0.8` is kept or, where v0.9.0 has it, dropped
+in favour of upstream's code (six entries: the backport of `libz-sys`,
+`url` and `cookie`, the `curve25519-dalek` backport, `console.dirxml`,
+ports a global no longer manages, committed input-method text, and
+`dataset` on SVG and MathML elements). The PR lists the conflict resolutions and the
+fixes that came out of validating the merge. Points that matter for the
+app:
+
+- The downstream caret placement and the input-method pipeline are kept
+  as `combray/0.8` shipped them.
+- v0.9.0 caches an element's presentational hints. The downstream
+  `color-scheme` hint on the root element follows the document's
+  metadata, so the merge drops the cached hints when that changes;
+  without it a page that switched from dark to light kept dark default
+  colors.
+- v0.9.0 follows a hyperlink at once instead of queueing the navigation.
+- The HTTP/2 header list limit stays at 256 KiB, now through upstream's
+  own constant.
+- WebDriver reads the `pageLoadStrategy` capability as a string. Only the
+  site-check harness uses WebDriver.
+
+On top of the merge:
+
+- [Servo PR #69](https://github.com/L-K-M/servo/pull/69): backport of
+  upstream `aff0d042517`, `p521` 0.14.1 and `ecdsa` 0.17.1, for
+  RUSTSEC-2026-0662. Web Crypto signs with a random nonce, so the key
+  exposure the advisory describes was not reachable; P-521 signatures
+  over a digest of 66 bytes or more from an extendable-output hash used
+  the wrong integer until this update.
+- [Servo PR #70](https://github.com/L-K-M/servo/pull/70): a request to
+  delete an IndexedDB database waits for the database's open
+  connections, from the nightly site check. The backend deleted the
+  database at once; a page that used an open connection afterwards made
+  the script thread panic, which the app shows as a crashed page (§42).
+  The delete now fires `versionchange` at the open connections and
+  `blocked` at the request, and waits until the connections are closed
+  or their page is gone.
+- [Servo PR #71](https://github.com/L-K-M/servo/pull/71): a `<select>`
+  keeps its picker open. v0.9.0 opens the picker on `mousedown`, and the
+  element's handler closed it again on the focus event that the same
+  press causes, so the first tap on a select showed the app's choice
+  dialog and took it away at once. The Engine workflow's emulator run on
+  the first v0.9 pin found it (`PageControlsTest`, a choice made in the
+  dialog reaches the page). The picker now closes when the element loses
+  focus and stays open when it gains it.
+- [Servo PR #72](https://github.com/L-K-M/servo/pull/72): backport of
+  upstream `793b3ab9302`, `document.fonts.check()`, from the nightly
+  site check. A script that asked whether a font was ready stopped with
+  a `TypeError`.
+
+### Bridge changes for v0.9
+
+The embedder API the bridge uses did not change: `native/src` compiles
+against v0.9.0 as it is. Two build inputs follow the engine:
+
+- v0.9.0 selects its text shaping backend with a feature of the `servo`
+  crate and fails to compile without one. `native/Cargo.toml` enables
+  `harfrust`, the backend of upstream's default builds, so text is shaped
+  by the HarfRust crate and the HarfBuzz C library is no longer linked.
+  How shaped text looks on a device is for the Engine workflow's fixture
+  checks and the phone to show; no device run was made for this pin on
+  the validation host.
+- The user agent names `Servo/0.9.0`; the Firefox revision it claims is
+  unchanged (153.0).
+
+`native/Cargo.lock` is Servo's v0.9 lockfile reduced to this crate's
+graph, with no version changes; the exact `log` pin follows it (0.4.35).
+The Rust toolchain stays at 1.99.1. SpiderMonkey is `mozjs_sys`
+153.8.0-0. The notices were regenerated: the HarfBuzz entry is gone,
+`realfft` 3.5.1 ships its own license file, and the stored license
+texts of `alloc-stdlib` 0.3.0, `taffy` 0.16.1 and `wuff` 0.2.10 were
+compared with their repositories at the published commits and are
+unchanged. The list of libraries inside the linked static archives was
+not rechecked against a native build; the lockfile adds no crate that
+builds a native library for Android.
+
+### Typing into an empty paragraph
+
+v0.9.0 implements the step of the editing `insertText` command that
+removes a collapsed line break: text typed into a paragraph that holds
+only its placeholder `<br>` replaces the `<br>`, where v0.8.0 kept it
+after the text. After Enter and a typed "b" an editing host holds
+`<div>b</div>`, not `<div>b<br></div>`; Chromium gives the same markup
+for the same steps. Three `KeyboardTest` cases expected the old markup
+and failed in the emulator run on the first v0.9 pin; they now expect
+the new one. Input, selection and the reported events are unchanged.
+
+### Evidence
+
+The engine PRs record the desktop validation: the macOS medium-profile
+servoshell build, WPT comparisons with the `combray/0.8` build and with
+pristine upstream v0.9.0 over about 15,700 tests, embedder integration
+tests one per process, the regression tests of the two later changes
+(the new IndexedDB test fails three of its four subtests before; two
+upstream IndexedDB tests pass now), and site-check comparisons page by
+page without a regression. The nightly site checks of 17 and 18
+December ran on v0.9 builds: 100 pages each, no crash and no hang. PR 71
+adds an embedder test that fails without its fix, and PR 72 makes the
+upstream `check()` tests pass.
+
+The Engine workflow ran twice on the first v0.9 pin
+(`56d462856ce171346cd32dada306684bc0c6108e`): both native builds passed,
+and the emulator run failed the same four checks both times, 238 others
+passing. Three were the `KeyboardTest` expectations above and one was
+the select dialog that PR 71 fixes.
+
+Host checks for this pin on macOS: `cargo check --locked --release` in
+`native/` for `x86_64-linux-android` and `aarch64-linux-android`, `cargo
+fmt --check` and `cargo test --lib` (207) in `native/`, `python3
+scripts/check_docs.py`, `git diff --check` and the script tests with the
+regenerated notices. Both native ABI builds, packaging and the emulator
+fixture checks are the Engine workflow's evidence, recorded in the pin
+PR.

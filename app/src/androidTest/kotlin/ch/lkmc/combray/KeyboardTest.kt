@@ -187,8 +187,9 @@ class KeyboardTest {
         NativeEngine.imeCommit("b")
         awaitTitle("EDITOR:input:étb:insertText")
         val typed = assertInputPair(key, "insertText", "b", target = "editor")
-        // The typed text landed in the new paragraph, not at the end of the old line.
-        assertEquals("ét<div>b<br></div>", typed.getJSONObject("dom").getString("html"))
+        // The typed text landed in the new paragraph, not at the end of the old line, and
+        // replaced the line break that held the empty paragraph open.
+        assertEquals("ét<div>b</div>", typed.getJSONObject("dom").getString("html"))
         assertEquals("t:b@1", typed.getJSONObject("selection").getString("anchor"))
 
         shell("input keyevent KEYCODE_BACK")
@@ -287,7 +288,7 @@ class KeyboardTest {
         NativeEngine.imeCommit("b")
         awaitTitle("NESTED:input:éb:insertText")
         val typed = assertInputPair(key, "insertText", "b", target = "inner")
-        assertEquals("é<div>b<br></div>", typed.getJSONObject("dom").getString("html"))
+        assertEquals("é<div>b</div>", typed.getJSONObject("dom").getString("html"))
         assertEquals("t:b@1", typed.getJSONObject("selection").getString("anchor"))
         // The non-editable region stayed non-editable.
         assertEquals("false", typed.getString("outerAttribute"))
@@ -324,7 +325,7 @@ class KeyboardTest {
         NativeEngine.imeCommit("b")
         awaitTitle("SHADOWEDITOR:input:éb:insertText")
         val typed = assertInputPair(key, "insertText", "b", target = "editor")
-        assertEquals("é<div>b<br></div>", typed.getJSONObject("dom").getString("html"))
+        assertEquals("é<div>b</div>", typed.getJSONObject("dom").getString("html"))
         assertEquals("t:b@1", typed.getJSONObject("selection").getString("anchor"))
 
         shell("input keyevent KEYCODE_BACK")
