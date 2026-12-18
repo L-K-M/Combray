@@ -4998,7 +4998,7 @@ workflow's evidence, recorded in the pin PR.
 
 ## 73. Servo v0.9.0 (17 December 2026)
 
-Pinned source: `56d462856ce171346cd32dada306684bc0c6108e` on `combray/0.9`, the downstream line on upstream
+Pinned source: `972a9effccc68431e300bc5b6322eb4767b33a5c` on `combray/0.9`, the downstream line on upstream
 v0.9.0 (`d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`).
 
 [Servo PR #68](https://github.com/L-K-M/servo/pull/68) merged v0.9.0 into
@@ -5040,6 +5040,18 @@ On top of the merge:
   The delete now fires `versionchange` at the open connections and
   `blocked` at the request, and waits until the connections are closed
   or their page is gone.
+- [Servo PR #71](https://github.com/L-K-M/servo/pull/71): a `<select>`
+  keeps its picker open. v0.9.0 opens the picker on `mousedown`, and the
+  element's handler closed it again on the focus event that the same
+  press causes, so the first tap on a select showed the app's choice
+  dialog and took it away at once. The Engine workflow's emulator run on
+  the first v0.9 pin found it (`PageControlsTest`, a choice made in the
+  dialog reaches the page). The picker now closes when the element loses
+  focus and stays open when it gains it.
+- [Servo PR #72](https://github.com/L-K-M/servo/pull/72): backport of
+  upstream `793b3ab9302`, `document.fonts.check()`, from the nightly
+  site check. A script that asked whether a font was ready stopped with
+  a `TypeError`.
 
 ### Bridge changes for v0.9
 
@@ -5067,6 +5079,17 @@ unchanged. The list of libraries inside the linked static archives was
 not rechecked against a native build; the lockfile adds no crate that
 builds a native library for Android.
 
+### Typing into an empty paragraph
+
+v0.9.0 implements the step of the editing `insertText` command that
+removes a collapsed line break: text typed into a paragraph that holds
+only its placeholder `<br>` replaces the `<br>`, where v0.8.0 kept it
+after the text. After Enter and a typed "b" an editing host holds
+`<div>b</div>`, not `<div>b<br></div>`; Chromium gives the same markup
+for the same steps. Three `KeyboardTest` cases expected the old markup
+and failed in the emulator run on the first v0.9 pin; they now expect
+the new one. Input, selection and the reported events are unchanged.
+
 ### Evidence
 
 The engine PRs record the desktop validation: the macOS medium-profile
@@ -5075,8 +5098,16 @@ pristine upstream v0.9.0 over about 15,700 tests, embedder integration
 tests one per process, the regression tests of the two later changes
 (the new IndexedDB test fails three of its four subtests before; two
 upstream IndexedDB tests pass now), and site-check comparisons page by
-page without a regression. The nightly site check of 17 December ran on
-the v0.9 build: 100 pages, no crash and no hang.
+page without a regression. The nightly site checks of 17 and 18
+December ran on v0.9 builds: 100 pages each, no crash and no hang. PR 71
+adds an embedder test that fails without its fix, and PR 72 makes the
+upstream `check()` tests pass.
+
+The Engine workflow ran twice on the first v0.9 pin
+(`56d462856ce171346cd32dada306684bc0c6108e`): both native builds passed,
+and the emulator run failed the same four checks both times, 238 others
+passing. Three were the `KeyboardTest` expectations above and one was
+the select dialog that PR 71 fixes.
 
 Host checks for this pin on macOS: `cargo check --locked --release` in
 `native/` for `x86_64-linux-android` and `aarch64-linux-android`, `cargo

@@ -384,6 +384,8 @@ All notable changes to this project are documented here. The format follows
   the delete waits until the page has closed it.
 - The engine's `p521` and `ecdsa` dependencies are updated for
   RUSTSEC-2026-0662.
+- Pages whose scripts ask `document.fonts.check()` whether a font is
+  ready no longer stop with a script error.
 - A page no longer looks like it is loading forever after Reader view, or
   after its own scripts build another document: the progress line stops,
   the Reader toggle comes back in place of Stop, and pull-to-reload works.
