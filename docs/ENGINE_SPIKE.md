@@ -4998,7 +4998,7 @@ workflow's evidence, recorded in the pin PR.
 
 ## 73. Servo v0.9.0 (17 December 2026)
 
-Pinned source: `972a9effccc68431e300bc5b6322eb4767b33a5c` on `combray/0.9`, the downstream line on upstream
+Pinned source: `09f3951959d35589dd42a823f3994a07b26b142a` on `combray/0.9`, the downstream line on upstream
 v0.9.0 (`d3c09dcb1e33f1106af961a2bb2e9db953b1edf8`).
 
 [Servo PR #68](https://github.com/L-K-M/servo/pull/68) merged v0.9.0 into
@@ -5052,6 +5052,13 @@ On top of the merge:
   upstream `793b3ab9302`, `document.fonts.check()`, from the nightly
   site check. A script that asked whether a font was ready stopped with
   a `TypeError`.
+- [Servo PR #73](https://github.com/L-K-M/servo/pull/73):
+  `SVGSVGElement.viewBox`, from the nightly site check. SVG 2's
+  `SVGFitToViewBox` mixin was missing, so a script that read a drawing's
+  view box with `svg.viewBox.baseVal` stopped with a `TypeError`. The
+  property is an `SVGAnimatedRect` that reflects the `viewBox`
+  attribute: `baseVal` and `animVal` follow the attribute, and setting a
+  member of `baseVal` writes it back.
 
 ### Bridge changes for v0.9
 
@@ -5101,7 +5108,10 @@ upstream IndexedDB tests pass now), and site-check comparisons page by
 page without a regression. The nightly site checks of 17 and 18
 December ran on v0.9 builds: 100 pages each, no crash and no hang. PR 71
 adds an embedder test that fails without its fix, and PR 72 makes the
-upstream `check()` tests pass.
+upstream `check()` tests pass. The site check of 19 December was the
+same (100 pages, no crash, no hang); PR 73 adds a test that fails
+without it and makes the upstream `SVGAnimatedRect` tests pass except
+where they expect `animVal` to be a writable rectangle type.
 
 The Engine workflow ran twice on the first v0.9 pin
 (`56d462856ce171346cd32dada306684bc0c6108e`): both native builds passed,
