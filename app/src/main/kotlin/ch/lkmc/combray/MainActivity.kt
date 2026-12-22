@@ -48,10 +48,9 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) publishShortcuts()
-        // Only a fresh launch carries a new intent. Recreation (rotation, process restore) does not,
-        // nor a relaunch from Recents, which replays the task's original intent.
-        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromRecents) handleIncoming(intent)
+        // Only a fresh launch carries a new intent. Recreation (rotation, process restore) does not;
+        // a relaunch from Recents is filtered in handleIncoming, which onNewIntent also uses.
+        if (savedInstanceState == null) handleIncoming(intent)
         setContent {
             // The owner's choice in Settings, or the system's.
             val themeMode by graph.settings.themeMode.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
@@ -79,6 +78,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
+        // A relaunch from Recents replays the task's original intent, which the app already opened.
+        if (IncomingIntents.isHistoryRelaunch(intent)) return
         // Launchers rank a shortcut by its use.
         LauncherShortcut.entries.firstOrNull { it.action == intent.action }?.let {
             ShortcutManagerCompat.reportShortcutUsed(this, it.id)
