@@ -268,7 +268,7 @@ class ServoshellEngine:
             url,
             out_dir,
             user_agent=self._user_agent,
-            prefs=config.ENGINE_PREFS,
+            prefs={**config.ENGINE_PREFS, "intl_locale_override": config.VISIT_LOCALE},
             viewport=(config.VIEWPORT_WIDTH, config.VIEWPORT_HEIGHT),
             device_pixel_ratio=config.DEVICE_PIXEL_RATIO,
             timing=self._timing,

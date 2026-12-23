@@ -529,7 +529,9 @@ class ServoshellEngineTest(unittest.TestCase):
         run_page.assert_called_once()
         _, kwargs = run_page.call_args
         self.assertEqual(kwargs["user_agent"], "UA/1")
-        self.assertEqual(dict(kwargs["prefs"]), dict(config.ENGINE_PREFS))
+        self.assertEqual(
+            dict(kwargs["prefs"]), {**config.ENGINE_PREFS, "intl_locale_override": "en-US"}
+        )
         self.assertEqual(kwargs["viewport"], (config.VIEWPORT_WIDTH, config.VIEWPORT_HEIGHT))
         self.assertEqual(kwargs["device_pixel_ratio"], config.DEVICE_PIXEL_RATIO)
 
