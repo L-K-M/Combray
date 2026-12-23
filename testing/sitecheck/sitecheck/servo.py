@@ -55,6 +55,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -266,7 +267,7 @@ def run_page(
         # A verdict from an incomplete log could miss a panic or the page's errors.
         raise OSError(f"servo.log could not be written: {log_error}") from log_error
 
-    log = parse_log(read_log(log_path))
+    log = parse_log(read_log(log_path), events=(capture.metrics or {}).get("errors"))
     classified = _classify(capture, exit_info, log, timing)
     return PageResult(
         engine=Engine.SERVO,
@@ -416,7 +417,7 @@ _CONSTELLATION_TARGETS = ("servo_constellation::", "constellation::")
 _PIPELINE_FAILED_PREFIX = "Pipeline failed"
 
 
-def parse_log(text: str) -> ServoLog:
+def parse_log(text: str, *, events: object = None) -> ServoLog:
     """Extract JS errors and the first crash from a ``servo.log`` (see `read_log`).
 
     Only engine lines count: stdout lines (``stdout| `` prefix) are what pages
@@ -426,10 +427,19 @@ def parse_log(text: str) -> ServoLog:
     """
     lines = [line for line in text.split("\n") if not line.startswith(_STDOUT_PREFIX_TEXT)]
     errors: list[PageError] = []
+    # Newer Servo sends rejections through the same console as console.error.
+    # A page can print the identical prefix. Match each userscript event once.
+    rejections = Counter(
+        event["message"]
+        for event in (events if isinstance(events, list) else [])
+        if isinstance(event, dict)
+        and event.get("type") == "rejection"
+        and isinstance(event.get("message"), str)
+    )
     for line in lines:
         if len(errors) >= _MAX_ERRORS:
             break
-        error = _parse_error_line(line)
+        error = _parse_error_line(line, rejections)
         if error is not None:
             errors.append(error)
     crash, caught_panics = _find_crash(lines, _outside_records(lines))
@@ -454,13 +464,21 @@ def _outside_records(lines: list[str]) -> list[bool]:
     return raw
 
 
-def _parse_error_line(line: str) -> PageError | None:
+def _parse_error_line(line: str, rejections: Counter[str]) -> PageError | None:
     match = _ERROR_LINE.match(line)
     if match is None:
         return None
 
     target, message = match["target"], match["message"]
     if target == _CONSOLE_TARGET:
+        if message.startswith(_REJECTION_PREFIX):
+            reason = message.removeprefix(_REJECTION_PREFIX)
+            # Error objects stringify with their name. String reasons may
+            # themselves start with "Error: ", so prefer the exact message.
+            for candidate in (reason, re.sub(r"^\w*Error: ", "", reason)):
+                if rejections[candidate]:
+                    rejections[candidate] -= 1
+                    return PageError(kind="rejection", message=_clip(candidate))
         uncaught = _UNCAUGHT.match(message)
         if uncaught is None:
             # console.error(error) logs SpiderMonkey's source form of the Error.
