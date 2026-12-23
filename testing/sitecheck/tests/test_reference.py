@@ -102,6 +102,8 @@ class ReferenceCacheTest(unittest.TestCase):
         self.assertIsNone(self.load(user_agent=UA + " changed"))
         self.assertIsNone(self.load(probe_source=PROBE + "\n// changed"))
         self.assertIsNone(self.load(viewport=(360, 800)))
+        with mock.patch.object(config, "VISIT_LOCALE", "fr-FR"):
+            self.assertIsNone(self.load())
         self.assertIsNotNone(self.load())
 
     def test_browser_and_timing_changes_invalidate_entries(self) -> None:
@@ -248,6 +250,7 @@ class EngineParityTest(unittest.TestCase):
         browser = _RecordingLauncher()
         asyncio.run(reference.ChromiumReference()._new_context(browser, UA))  # type: ignore[arg-type]
         (call,) = browser.calls
+        self.assertEqual(call["locale"], "en-US")
         # Servo's desktop build reports a fine pointer with hover; touch emulation
         # would make pages branch differently in the two engines.
         self.assertFalse(call["has_touch"])

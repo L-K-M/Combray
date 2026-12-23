@@ -95,6 +95,9 @@ APP_ONLY_PREFS: frozenset[str] = frozenset(
     }
 )
 
+# Different host defaults can make the word comparison score two translations.
+VISIT_LOCALE = "en-US"
+
 # A common Android phone viewport in CSS px (Pixel 7 class), at device pixel ratio 1
 # so screenshots from both engines have the same pixel size and compare directly.
 VIEWPORT_WIDTH = 412

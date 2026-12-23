@@ -273,6 +273,7 @@ class ChromiumReference:
             # and pages choose their layout from those media features.
             is_mobile=True,
             has_touch=False,
+            locale=config.VISIT_LOCALE,
             user_agent=user_agent,
             java_script_enabled=True,
             service_workers="block",
@@ -703,6 +704,7 @@ def _cache_fingerprint(
         "user_agent": user_agent,
         "viewport": list(viewport),
         "device_pixel_ratio": config.DEVICE_PIXEL_RATIO,
+        "locale": config.VISIT_LOCALE,
         "probe": _sha256(probe_source),
         "errors_userscript": _sha256(_errors_userscript_source()),
         "browser": browser_version,
