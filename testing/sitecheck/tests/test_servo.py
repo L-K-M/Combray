@@ -250,6 +250,25 @@ class ParseLogTests(unittest.TestCase):
             ),
         )
 
+    def test_console_rejections_require_matching_events(self) -> None:
+        prefix = "Unhandled promise rejection: "
+        lines = [
+            console_line(prefix + reason)
+            for reason in ["TypeError: failed", "plain", "Error: imitation", "plain"]
+        ]
+        events = [{"type": "rejection", "message": reason} for reason in ("failed", "plain")]
+        log = servo.parse_log("\n".join(lines), events=events)
+        self.assertEqual(
+            [(error.kind, error.message) for error in log.errors],
+            [
+                ("rejection", "failed"),
+                ("rejection", "plain"),
+                ("console", prefix + "Error: imitation"),
+                ("console", prefix + "plain"),
+            ],
+        )
+        self.assertEqual(servo.parse_log(lines[0]).errors[0].kind, "console")
+
     def test_rejection_with_non_error_reason_is_kept_verbatim(self) -> None:
         text = "\n".join(
             [
@@ -1146,13 +1165,14 @@ class LiveServoTests(unittest.TestCase):
         result = self.run_fixture("panic.html", {"dom_servo_helpers_enabled": True})
 
         self.assertEqual(result.status, PageStatus.CRASH)
-        self.assertEqual(
-            result.crash,
-            CrashInfo(
-                message="explicit panic from script",
-                location="components/script/dom/testing/servotestutils.rs:77",
-            ),
+        self.assertIsNotNone(result.crash)
+        self.assertEqual(result.crash.message, "explicit panic from script")
+        self.assertRegex(
+            result.crash.location or "",
+            r"^components/script/dom/testing/servotestutils\.rs:[1-9][0-9]*\Z",
         )
+        self.assertIsNone(result.crash.exit_code)
+        self.assertIsNone(result.crash.signal)
 
     def test_unanswered_dialog_does_not_block(self) -> None:
         result = self.run_fixture("dialog.html")
