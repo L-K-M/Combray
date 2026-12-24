@@ -128,6 +128,15 @@ class ReasonTest(unittest.TestCase):
         # them as the same page, and when in doubt a URL is skipped.
         ("https://news.example.com/Private/report", Reason.DENIED),
         ("https://news.example.com/%70rivate/report", Reason.DENIED),
+        # Dedicated authentication subdomains, without substring matches.
+        ("https://account.example.org/", Reason.SENSITIVE),
+        ("https://accounting.example.org/", Reason.OK),
+        ("https://login.example.org/", Reason.SENSITIVE),
+        ("https://login.org/", Reason.OK),
+        ("https://accounts.example.org/", Reason.SENSITIVE),
+        ("https://LOGIN.example.org./news", Reason.SENSITIVE),
+        ("https://eu.sign-in.example.co.uk/", Reason.SENSITIVE),
+        ("https://auth.example.org/", Reason.SENSITIVE),
         # Actions and secrets in path segments.
         ("https://example.com/logout", Reason.SENSITIVE),
         ("https://example.com/Log-Out", Reason.SENSITIVE),
@@ -166,9 +175,8 @@ class ReasonTest(unittest.TestCase):
         ("https://example.com/cartoons", Reason.OK),
         ("https://example.com/display", Reason.OK),
         ("https://example.com/hotpot-recipes", Reason.OK),
-        # The host is not judged by keywords.
+        # Path keyword rules do not apply to arbitrary host labels.
         ("https://payments-news.example.org/", Reason.OK),
-        ("https://login.example.org/", Reason.OK),
         # Query keys and values.
         ("https://example.com/page?token=abc", Reason.SENSITIVE),
         ("https://example.com/page?access_token=abc", Reason.SENSITIVE),

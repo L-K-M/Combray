@@ -211,6 +211,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Site checks skip dedicated sign-in and account subdomains even when the
+  path and query contain no sensitive words.
+
 - `scripts/install.sh` and `scripts/build.sh --install` name the attached
   devices when more than one is ready, and refuse an `ANDROID_SERIAL` that is
   not one of them, instead of leaving Gradle to fail with "More than one
