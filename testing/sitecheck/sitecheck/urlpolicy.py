@@ -91,6 +91,22 @@ PRIVATE_HOST_SUFFIXES = (
     "lvh.me",
 )
 
+# Authentication portals can serve sign-in forms at any path, including the root.
+_AUTH_LABELS = frozenset(
+    {
+        "account",
+        "accounts",
+        "auth",
+        "login",
+        "log-in",
+        "signin",
+        "sign-in",
+        "sso",
+        "oauth",
+        "oauth2",
+    }
+)
+
 # Words that mark an action or a secret when they appear in a path segment, a query
 # key or a query value. Text is split into tokens on anything but letters and digits,
 # at lowercase-to-uppercase steps and between letters and digits, so "log-out",
@@ -300,7 +316,8 @@ def classify(url: str, hister_host: str | None = None, deny: Iterable[str] = ())
     normalized = _unsplit(parsed)
     if any(_deny_matches(normalize_deny_entry(entry), parsed, mapped_host) for entry in deny):
         return _rejected(Reason.DENIED, host)
-    if _is_sensitive(parsed):
+    subdomains = mapped_host.removesuffix(site_of(mapped_host)).split(".")
+    if _AUTH_LABELS.intersection(subdomains) or _is_sensitive(parsed):
         return _rejected(Reason.SENSITIVE, host)
     if _is_file(parsed.path):
         return _rejected(Reason.FILE, host)
