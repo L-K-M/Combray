@@ -124,6 +124,7 @@ SENSITIVE_WORDS = (
     "approve", "reject", "delete", "remove", "cancel", "revoke", "checkout", "payment",
     "pay", "billing", "cart", "order", "account", "settings", "admin", "wp-admin",
     "session", "otp", "2fa", "mfa", "consent", "download", "export", "share",
+    "donate", "donation", "pledge", "purchase",
     # Additions to the spec's list.
     "authorize", "authorization", "authenticate", "authentication", "jsessionid",
     "phpsessid",
