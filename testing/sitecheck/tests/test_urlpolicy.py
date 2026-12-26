@@ -303,6 +303,11 @@ class CapabilityLinkTest(unittest.TestCase):
         "https://example.org/redeem/ABCD-EFGH-1234",
         "https://example.org/poll/12/vote?choice=2",
         "https://example.org/newsletter/subscribe?list=3",
+        # Financial commitments.
+        "https://example.org/fund/pledges",
+        "https://example.org/giving?mode=donate",
+        "https://example.org/giving?donation=25",
+        "https://example.org/store/purchase",
         # Secret-bearing query keys and values.
         "https://example.org/a?pin=1234",
         "https://example.org/a?passcode=1",
