@@ -1,8 +1,7 @@
 # Release: a pushed v* tag builds, verifies, and publishes the release APK.
 #
-# Native build and CI signing are still pending M4. Local signing is documented
-# in docs/BUILDING.md. Until CI builds Servo and receives signing material, the
-# artifact gate fails; do not cut a release tag yet.
+# See docs/BUILDING.md for the four required signing secrets. Build the
+# pinned Servo engine before Gradle enumerates the packaged ABIs.
 #
 # Hardening (family contract): least-privilege permissions, no cancellation
 # (a half-cancelled publish is worse than a slow one), timeout, wrapper
@@ -26,11 +25,17 @@ jobs:
   build:
     name: Build release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 180
+    env:
+      ANDROID_NDK_ROOT: ""
+      ANDROID_NDK_HOME: ""
+      COMBRAY_ABI: arm64
+      CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
@@ -56,12 +61,64 @@ jobs:
             exit 1
           fi
 
-      # Re-prove the tagged commit: a tag can land on a commit CI never saw.
-      - name: Test and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+          git merge-base --is-ancestor HEAD origin/main
 
-      - name: Build release APK
-        run: ./gradlew assembleRelease
+      - name: Require the complete signing configuration
+        env:
+          READY: ${{ secrets.COMBRAY_KEYSTORE_BASE64 != '' && secrets.COMBRAY_KEYSTORE_PASSWORD != '' && secrets.COMBRAY_KEY_ALIAS != '' && secrets.COMBRAY_KEY_PASSWORD != '' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo "::error::Configure all four Combray release secrets in docs/BUILDING.md"
+            exit 1
+          fi
+
+      # A Servo build wants ~25 GB; hosted runners offer ~14 GB free. Drop the
+      # image's bulky toolchains this job never uses, and the SDK's other NDKs
+      # and system images (env.sh installs the pinned NDK r29 itself).
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/local/share/powershell /usr/local/julia* /usr/local/graalvm* /usr/lib/mono \
+            /usr/share/swift /opt/az /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf "$ANDROID_HOME"/ndk/* "$ANDROID_HOME"/system-images/* || true
+          sudo apt-get clean
+          df -h /
+
+      # docs/BUILDING.md host prerequisites: a host clang for build scripts,
+      # cmake/make for aws-lc-sys and mozjs. curl, git, python3 are on the image.
+      - name: Host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake make pkg-config
+
+      - name: Install uv 0.12.5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --disable-pip-version-check --quiet "uv==0.12.5"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+
+      - run: sdkmanager "build-tools;36.0.0" "platforms;android-37.0"
+      - name: Build the pinned arm64 Servo engine and JNI bridge
+        run: |
+          scripts/build-native.sh
+          test -s engine/jniLibs/arm64-v8a/libcombray_engine.so
+      - name: Test and lint
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - name: Sign and verify the release APK
+        env:
+          KEYSTORE_DATA: ${{ secrets.COMBRAY_KEYSTORE_BASE64 }}
+          COMBRAY_KEYSTORE_PASSWORD: ${{ secrets.COMBRAY_KEYSTORE_PASSWORD }}
+          COMBRAY_KEY_ALIAS: ${{ secrets.COMBRAY_KEY_ALIAS }}
+          COMBRAY_KEY_PASSWORD: ${{ secrets.COMBRAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export COMBRAY_KEYSTORE_FILE="$RUNNER_TEMP/combray.keystore"
+          trap 'rm -f -- "$COMBRAY_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_DATA" | base64 --decode > "$COMBRAY_KEYSTORE_FILE"
+          unset KEYSTORE_DATA
+          ./gradlew --no-daemon assembleRelease
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
 
       # Asset names say what they contain: <base>-<vX.Y.Z>-<os>-<arch>.
       # Servo ships per-ABI native libraries and M0 starts with arm64.
