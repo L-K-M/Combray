@@ -1,5 +1,5 @@
 # Exact tag and index digest; Dependabot (docker, /services/site-reports) bumps both.
-FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 # Inside the container the service listens on every interface; Compose
 # publishes the port on the host address it names (loopback by default).
