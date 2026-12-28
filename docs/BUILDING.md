@@ -140,7 +140,13 @@ Local verification on 19 October 2026 used a disposable RSA key: the x86_64 rele
 
 The current arm64 engine also built and packaged successfully: `COMBRAY_ABI=arm64 CARGO_BUILD_JOBS=8 scripts/build-native.sh` (8m47s on the reference Linux host, Rust 1.97.1/NDK r29), then `scripts/build.sh --debug`. `verify-apk.py --expected-arch arm64` passed against that APK. No arm64 runtime was exercised. Interrupted-copy regression coverage verifies that a failed stage preserves the previous APK and checksum.
 
-Before publishing: supply the personal signing key, and wire native compilation and signing into `release.yml`. Its arm64 artifact check already rejects missing or incorrectly labelled native libraries. No release tag has been cut.
+The release workflow builds the pinned arm64 Servo engine before assembling
+the APK. Configure `COMBRAY_KEYSTORE_BASE64` with the encoded release keystore
+and set `COMBRAY_KEYSTORE_PASSWORD`, `COMBRAY_KEY_ALIAS` and
+`COMBRAY_KEY_PASSWORD` as repository secrets. Keep the signing key outside
+the checkout. The workflow checks the signature, embedded libraries and
+notices before publication. Complete the device checks and confirm the
+signing setup before tagging a release.
 
 ## Build the M0 engine harness
 
