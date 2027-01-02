@@ -73,7 +73,9 @@ function comparableText(element) {
         parts.push(child.data.replace(/\s+/g, " "));
       }
     } else if (child.nodeType === ELEMENT_NODE && !child.matches(FORM_CONTROLS)) {
-      if (window.getComputedStyle(child).display !== "none") {
+      // With scripting enabled, noscript has no rendered fallback. Reading
+      // its innerText directly can return the literal markup in Chromium.
+      if (child.localName !== "noscript" && window.getComputedStyle(child).display !== "none") {
         parts.push(comparableText(child));
       }
     }
