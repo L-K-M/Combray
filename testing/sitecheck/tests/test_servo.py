@@ -1201,6 +1201,7 @@ def assert_comparable_text(test: unittest.TestCase, metrics: dict[str, object]) 
         test.assertIn(visible, text)
     for hidden in ("Optionalpha", "Datalistword", "Textareaword", "Hiddenword", "Hiddenoption"):
         test.assertNotIn(hidden, text)
+    test.assertNotIn("Fallbackword", text)
     test.assertEqual(metrics["textLength"], len(text))
     test.assertIsInstance(metrics["innerTextLength"], int)
 

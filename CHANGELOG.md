@@ -374,6 +374,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Site checks exclude hidden `noscript` fallback markup when comparing
+  text on pages with form controls.
+
 - A page with an embedded frame whose address answers "no content"
   finishes loading instead of waiting for that frame forever.
 - The engine's `curve25519-dalek` dependency is updated for
