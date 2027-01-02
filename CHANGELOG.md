@@ -374,6 +374,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Settings service tests wait for the saved confirmation to reach the UI instead of
+  racing its delayed composition after a successful save.
 - Site checks exclude hidden `noscript` fallback markup when comparing
   text on pages with form controls.
 

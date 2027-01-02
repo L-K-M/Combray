@@ -171,6 +171,11 @@ class SettingsSheetTest {
         compose.waitUntil(5_000) { savedGeneration!!.isCompleted }
         compose.waitForIdle()
         assertEquals(1, writeCount.get())
+        // The service flow can publish the committed generation before the form applies its
+        // result on the UI thread. Wait for the success message itself, not just that signal.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Settings saved.").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onAllNodesWithText("Settings saved.").onFirst().assertExists()
     }
 
